@@ -65,7 +65,7 @@ public final class TransitionOverlay {
         drawLantern(context, Math.max(24, sw / 9), Math.max(34, sh / 5), elapsed, alpha);
         drawLantern(context, Math.min(sw - 24, sw * 8 / 9), Math.max(34, sh / 5 + 18), elapsed + 900, alpha);
         drawGear(context, right - 34, top + 25, 12, elapsed, alpha);
-        drawGear(context, left + 24, bottom - 23, 8, -elapsed * 0.8, alpha);
+        drawGear(context, left + 24, bottom - 23, 8, (long) (-elapsed * 0.8), alpha);
         drawLocomotive(context, sw, sh, elapsed, alpha);
 
         // Imperial AETHERIUM panel with layered gold and vermilion trim.
