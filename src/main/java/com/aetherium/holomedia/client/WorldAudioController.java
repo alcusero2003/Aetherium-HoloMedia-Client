@@ -32,7 +32,7 @@ public final class WorldAudioController {
     private static final Map<String, Target> TARGETS = new ConcurrentHashMap<>();
     private static final Map<String, Playback> PLAYBACKS = new ConcurrentHashMap<>();
 
-    private record Target(String assetId, String world, double x, double y, double z) {}
+    private record Target(String assetId, String world, double x, double y, double z, long elapsedMs, long receivedNanos) {}
     private record Playback(String assetId, Clip clip) {}
 
     private WorldAudioController() {}
@@ -45,7 +45,7 @@ public final class WorldAudioController {
             if (!display.source().startsWith(prefix)) continue;
             String assetId = display.source().substring(prefix.length());
             if (!assetId.matches("[A-Za-z0-9_-]{1,40}")) continue;
-            next.put(display.id(), new Target(assetId, display.world(), display.x(), display.y(), display.z()));
+            next.put(display.id(), new Target(assetId, display.world(), display.x(), display.y(), display.z(), display.audioElapsedMs(), System.nanoTime()));
         }
         for (String id : TARGETS.keySet()) if (!next.containsKey(id)) stop(id);
         TARGETS.clear();
@@ -95,6 +95,11 @@ public final class WorldAudioController {
                 }
                 clip = (Clip) AudioSystem.getLine(info);
                 clip.open(pcm, bytes, 0, bytes.length);
+                Target target = TARGETS.get(displayId);
+                if (target != null && clip.getMicrosecondLength() > 0) {
+                    long elapsed = target.elapsedMs() + Math.max(0L, (System.nanoTime() - target.receivedNanos()) / 1_000_000L);
+                    clip.setMicrosecondPosition((elapsed * 1000L) % clip.getMicrosecondLength());
+                }
             }
             Playback previous = PLAYBACKS.putIfAbsent(displayId, new Playback(assetId, clip));
             if (previous != null) clip.close();
