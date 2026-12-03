@@ -5,13 +5,21 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.Text;
 
-/** AETHERIUM-styled transition bar for world changes and large teleport displacements. */
+/**
+ * AETHERIUM transition presentation.
+ *
+ * This HUD overlay is deliberately described as a transition, not as the real
+ * chunk-loading percentage: Fabric HUD rendering starts after the world HUD
+ * is available. A dedicated loading-screen integration will be needed to
+ * cover the earlier vanilla connection/resource-loading phase.
+ */
 public final class TransitionOverlay {
-    private static final long DURATION_MS = 2200L;
+    private static final long DURATION_MS = 2600L;
     private static String lastWorld;
     private static double lastX, lastY, lastZ;
     private static long startedAt;
     private static boolean active;
+    private static String message = "ATRAVESANDO EL VELO";
 
     private TransitionOverlay() {}
 
@@ -21,20 +29,31 @@ public final class TransitionOverlay {
 
     public static void tick(MinecraftClient client) {
         if (client.player == null || client.world == null) return;
+
         String world = client.world.getRegistryKey().getValue().toString();
         double x = client.player.getX(), y = client.player.getY(), z = client.player.getZ();
+
         if (lastWorld != null && !lastWorld.equals(world)) {
-            begin();
+            begin("ABRIENDO CAMINO A OTRO MUNDO");
         } else if (lastWorld != null) {
             double dx = x - lastX, dy = y - lastY, dz = z - lastZ;
-            if (dx * dx + dy * dy + dz * dz > 24.0 * 24.0) begin();
+            if (dx * dx + dy * dy + dz * dz > 24.0 * 24.0) {
+                begin("TRASPASANDO EL PORTAL");
+            }
         }
+
         lastWorld = world;
-        lastX = x; lastY = y; lastZ = z;
+        lastX = x;
+        lastY = y;
+        lastZ = z;
     }
 
-    /** Can also be called by a future server-authored transition packet. */
     public static void begin() {
+        begin("ATRAVESANDO EL VELO");
+    }
+
+    public static void begin(String status) {
+        message = status == null || status.isBlank() ? "ATRAVESANDO EL VELO" : status;
         startedAt = System.currentTimeMillis();
         active = true;
     }
@@ -43,30 +62,61 @@ public final class TransitionOverlay {
         if (!active) return;
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player == null) { active = false; return; }
+
         long elapsed = System.currentTimeMillis() - startedAt;
         float progress = Math.min(1.0f, elapsed / (float) DURATION_MS);
         if (progress >= 1.0f) { active = false; return; }
 
-        int width = Math.min(310, client.getWindow().getScaledWidth() - 32);
-        int left = (client.getWindow().getScaledWidth() - width) / 2;
-        int top = client.getWindow().getScaledHeight() - 54;
-        int right = left + width;
-        int alpha = elapsed < 250 ? Math.min(220, (int)(elapsed * 0.88)) : 220;
+        int sw = client.getWindow().getScaledWidth();
+        int sh = client.getWindow().getScaledHeight();
+        int centerX = sw / 2;
+        int centerY = sh / 2;
+        int panelW = Math.min(440, sw - 28);
+        int panelH = 112;
+        int left = centerX - panelW / 2;
+        int top = centerY - panelH / 2;
+        int right = left + panelW;
+        int bottom = top + panelH;
+        int alpha = elapsed < 350 ? Math.min(238, (int) (elapsed * 0.68)) : 238;
 
-        context.fill(left - 10, top - 22, right + 10, top + 15, (alpha << 24) | 0x100B20);
-        context.fill(left - 10, top - 22, right + 10, top - 20, (alpha << 24) | 0xC79A43);
+        // Darken the scene while retaining a view of the arriving world.
+        context.fill(0, 0, sw, sh, (Math.min(150, alpha / 2) << 24) | 0x080511);
+
+        // Ornate AETHERIUM panel and double gold edging.
+        context.fill(left, top, right, bottom, (alpha << 24) | 0x100B20);
+        context.fill(left, top, right, top + 2, (alpha << 24) | 0xD2A64E);
+        context.fill(left, bottom - 2, right, bottom, (alpha << 24) | 0x8E6A32);
+        context.fill(left, top, left + 2, bottom, (alpha << 24) | 0x8E6A32);
+        context.fill(right - 2, top, right, bottom, (alpha << 24) | 0x8E6A32);
+
+        // Celestial seal: layered diamond and a softly pulsing central light.
+        int pulse = (int) (Math.sin(elapsed / 180.0) * 3.0);
+        int sealX = left + 42;
+        int sealY = centerY;
+        context.fill(sealX - 15, sealY - 15, sealX + 15, sealY + 15, 0xFF39244F);
+        context.fill(sealX - 10, sealY - 10, sealX + 10, sealY + 10, 0xFFD2A64E);
+        context.fill(sealX - 6 - pulse / 2, sealY - 6 - pulse / 2,
+                sealX + 6 + pulse / 2, sealY + 6 + pulse / 2, 0xFFEEE0B8);
+
+        int textX = left + 72;
         context.drawTextWithShadow(client.textRenderer, Text.literal("A E T H E R I U M"),
-                left, top - 17, 0xFFE6C27A);
-        context.drawTextWithShadow(client.textRenderer, Text.literal("ATRAVESANDO EL VELO"),
-                left, top - 5, 0xFFE8E0F7);
+                textX, top + 20, 0xFFFFD98B);
+        context.drawTextWithShadow(client.textRenderer, Text.literal(message),
+                textX, top + 39, 0xFFF0EAF8);
 
-        int barTop = top + 8;
-        context.fill(left, barTop, right, barTop + 5, 0xFF302344);
-        int filled = Math.max(1, Math.round(width * progress));
-        context.fill(left, barTop, left + filled, barTop + 5, 0xFFD5AD5A);
-        context.fill(left, barTop, left + filled, barTop + 2, 0xFFF4DDA5);
+        int barLeft = textX;
+        int barRight = right - 22;
+        int barTop = top + 69;
+        context.fill(barLeft, barTop, barRight, barTop + 8, 0xFF302344);
+        context.fill(barLeft, barTop, barRight, barTop + 1, 0xFF70568C);
+        int filled = Math.max(1, Math.round((barRight - barLeft) * progress));
+        context.fill(barLeft, barTop + 1, barLeft + filled, barTop + 7, 0xFFD5AD5A);
+        context.fill(barLeft, barTop + 1, barLeft + filled, barTop + 3, 0xFFF5E0A8);
+
         String percent = Math.round(progress * 100) + "%";
         context.drawTextWithShadow(client.textRenderer, Text.literal(percent),
-                right - client.textRenderer.getWidth(percent), top - 17, 0xFFFFFFFF);
+                barRight - client.textRenderer.getWidth(percent), top + 20, 0xFFFFFFFF);
+        context.drawTextWithShadow(client.textRenderer, Text.literal("EL MUNDO TE ESPERA"),
+                textX, top + 86, 0xFFB8A9D0);
     }
 }
