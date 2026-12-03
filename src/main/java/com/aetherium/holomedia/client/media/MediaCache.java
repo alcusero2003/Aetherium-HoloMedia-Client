@@ -103,6 +103,21 @@ public final class MediaCache implements AutoCloseable {
         }, io);
     }
 
+    public CompletableFuture<MediaAsset> loadLocal(String assetId, Path source) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                if (!Files.isRegularFile(source) || Files.size(source) <= 0 || Files.size(source) > MAX_BYTES) {
+                    throw new IOException("Server asset is missing or exceeds the 12 MiB image limit");
+                }
+                Files.createDirectories(cacheDir);
+                String key = sha256("server:" + assetId + ":" + source.getFileName());
+                return decodeAsset(source, key);
+            } catch (Exception ex) {
+                throw new java.util.concurrent.CompletionException(ex);
+            }
+        }, io);
+    }
+
     private MediaAsset decodeAsset(Path source, String key) throws IOException {
         List<Frame> frames = new ArrayList<>();
         int total = 0;
