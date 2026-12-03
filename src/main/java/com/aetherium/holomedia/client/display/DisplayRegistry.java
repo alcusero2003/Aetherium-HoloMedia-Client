@@ -6,14 +6,14 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import java.nio.file.Path;
+import com.aetherium.holomedia.client.media.MediaCache.MediaAsset;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Client-side snapshot of server-authoritative HoloMedia displays. */
 public final class DisplayRegistry {
     public record Display(String id, String world, double x, double y, double z,
-                          String type, String source, double width, double height, double yOffset, double yaw, double pitch, boolean billboard, Path cachedImage) {
+                          String type, String source, double width, double height, double yOffset, double yaw, double pitch, boolean billboard, MediaAsset cachedMedia) {
         public Display withCachedImage(Path path) {
             return new Display(id, world, x, y, z, type, source, width, height, yOffset, yaw, pitch, billboard, path);
         }
@@ -41,22 +41,22 @@ public final class DisplayRegistry {
                         o.has("yaw") ? o.get("yaw").getAsDouble() : 0.0,
                         o.has("pitch") ? o.get("pitch").getAsDouble() : 0.0,
                         !o.has("billboard") || o.get("billboard").getAsBoolean(),
-                        old != null && old.source().equals(source) ? old.cachedImage() : null));
+                        old != null && old.source().equals(source) ? old.cachedMedia() : null));
             }
 
             // Publish the complete snapshot before starting asynchronous callbacks.
             DISPLAYS.clear();
             DISPLAYS.putAll(next);
             for (Display display : next.values()) {
-                if ("image".equals(display.type()) && display.cachedImage() == null && !display.source().isBlank()) {
+                if ("image".equals(display.type()) && display.cachedMedia() == null && !display.source().isBlank()) {
                     MediaCache cache = HoloMediaClient.MEDIA_CACHE;
-                    cache.fetchImage(display.source()).whenComplete((path, error) -> {
+                    cache.fetchImage(display.source()).whenComplete((media, error) -> {
                         if (error != null) {
                             HoloMediaClient.LOGGER.warn("Could not cache HoloMedia image '{}': {}", display.id(), error.getMessage());
                             return;
                         }
                         DISPLAYS.computeIfPresent(display.id(), (key, current) ->
-                                current.source().equals(display.source()) ? current.withCachedImage(path) : current);
+                                current.source().equals(display.source()) ? current.withCachedMedia(media) : current);
                     });
                 }
             }
