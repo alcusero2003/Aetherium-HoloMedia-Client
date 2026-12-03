@@ -30,7 +30,7 @@ public final class MediaCache implements AutoCloseable {
     public static final long MAX_BYTES = 12L * 1024 * 1024;
     public static final int MAX_DIMENSION = 4096;
     public static final long MAX_PIXELS = 12_000_000L;
-    private static final Set<String> IMAGE_TYPES = Set.of("image/png", "image/jpeg", "image/gif", "image/webp");
+    private static final Set<String> IMAGE_TYPES = Set.of("image/png", "image/jpeg", "image/gif");
     private final ExecutorService io = Executors.newFixedThreadPool(2, r -> {
         Thread t = new Thread(r, "Aetherium-HoloMedia-IO");
         t.setDaemon(true);
@@ -39,7 +39,6 @@ public final class MediaCache implements AutoCloseable {
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(8))
             .followRedirects(HttpClient.Redirect.NEVER)
-            .executor(io)
             .build();
     private final Path cacheDir = FabricLoader.getInstance().getConfigDir()
             .resolve("aetherium").resolve("holomedia").resolve("cache");
