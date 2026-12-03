@@ -29,7 +29,7 @@ public final class MediaLinkOpener {
 
         DisplayRegistry.Display target = DisplayRegistry.snapshot().values().stream()
                 .filter(d -> d.world().equals(world))
-                .filter(d -> "video".equals(d.type()) || "youtube".equals(d.type()) || "audio".equals(d.type()))
+                .filter(d -> "video".equals(d.type()) || "youtube".equals(d.type()) || "audio".equals(d.type()) || "external".equals(d.type()))
                 .map(d -> new Candidate(d, new Vec3d(d.x(), d.y() + d.yOffset() + Math.max(0.25, d.height()) / 2.0, d.z())))
                 .filter(c -> c.center().squaredDistanceTo(eye) <= MAX_DISTANCE_SQUARED)
                 .filter(c -> {
@@ -40,7 +40,7 @@ public final class MediaLinkOpener {
                 .map(Candidate::display).orElse(null);
 
         if (target == null) {
-            client.player.sendMessage(Text.literal("§7[HoloMedia] Mira un panel de vídeo o YouTube y pulsa O."), true);
+            client.player.sendMessage(Text.literal("§7[HoloMedia] Mira un panel multimedia externo y pulsa O."), true);
             return;
         }
 
@@ -55,7 +55,7 @@ public final class MediaLinkOpener {
                 throw new IllegalArgumentException("El panel YouTube debe usar un dominio oficial de YouTube.");
             }
             Util.getOperatingSystem().open(uri.toString());
-            client.player.sendMessage(Text.literal("§a[HoloMedia] Abriendo el reproductor externo: §f" + target.id()), false);
+            client.player.sendMessage(Text.literal("§a[HoloMedia] Abriendo el enlace externo: §f" + target.id()), false);
         } catch (Exception ex) {
             client.player.sendMessage(Text.literal("§c[HoloMedia] No se pudo abrir el enlace: " + ex.getMessage()), false);
         }
