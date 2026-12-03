@@ -66,6 +66,7 @@ public final class DisplayRegistry {
 
             DISPLAYS.clear();
             DISPLAYS.putAll(next);
+            WorldAudioController.sync(next.values());
             for (Display display : next.values()) {
                 if ("image".equals(display.type()) && display.cachedMedia() == null && !display.source().isBlank()) {
                     String serverAsset = serverAssetId(display.source());
@@ -134,6 +135,8 @@ public final class DisplayRegistry {
                     DISPLAYS.computeIfPresent(display.id(), (key, current) ->
                             current.source().equals(display.source()) ? current.withCachedMedia(media) : current);
                 });
+            } else if ("audio".equals(display.type())) {
+                WorldAudioController.assetReady(assetId, file);
             } else if ("video".equals(display.type())) {
                 HoloMediaClient.VIDEO_CACHE.loadLocalVideo(display.id(), file).whenComplete((video, error) -> {
                     if (error != null) {
@@ -154,5 +157,6 @@ public final class DisplayRegistry {
             if (display.cachedVideo() != null) display.cachedVideo().close();
         });
         DISPLAYS.clear();
+        WorldAudioController.close();
     }
 }
