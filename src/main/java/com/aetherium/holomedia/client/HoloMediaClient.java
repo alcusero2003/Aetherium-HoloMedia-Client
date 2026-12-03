@@ -15,6 +15,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
@@ -72,6 +73,12 @@ public final class HoloMediaClient implements ClientModInitializer {
                             : "§7[AETHERIUM] Música de Sakura Eternal desactivada."), false);
                 }
             }
+        });
+
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            DisplayRegistry.clear();
+            MediaTransferClient.clear();
+            WorldAudioController.clearSession();
         });
 
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
