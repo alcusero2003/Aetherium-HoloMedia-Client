@@ -13,9 +13,9 @@ import java.util.concurrent.ConcurrentHashMap;
 /** Client-side snapshot of server-authoritative HoloMedia displays. */
 public final class DisplayRegistry {
     public record Display(String id, String world, double x, double y, double z,
-                          String type, String source, Path cachedImage) {
+                          String type, String source, double width, double height, Path cachedImage) {
         public Display withCachedImage(Path path) {
-            return new Display(id, world, x, y, z, type, source, path);
+            return new Display(id, world, x, y, z, type, source, width, height, path);
         }
     }
 
@@ -35,7 +35,9 @@ public final class DisplayRegistry {
                 Display old = previous.get(id);
                 next.put(id, new Display(id, o.get("world").getAsString(),
                         o.get("x").getAsDouble(), o.get("y").getAsDouble(), o.get("z").getAsDouble(),
-                        type, source, old != null && old.source().equals(source) ? old.cachedImage() : null));
+                        type, source, o.has("width") ? o.get("width").getAsDouble() : 3.0,
+                        o.has("height") ? o.get("height").getAsDouble() : 2.0,
+                        old != null && old.source().equals(source) ? old.cachedImage() : null));
             }
 
             // Publish the complete snapshot before starting asynchronous callbacks.
