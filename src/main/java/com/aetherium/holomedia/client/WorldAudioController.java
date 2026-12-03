@@ -35,6 +35,7 @@ public final class WorldAudioController {
     private static final Map<String, Target> TARGETS = new ConcurrentHashMap<>();
     private static final Map<String, Target> DISC_TARGETS = new ConcurrentHashMap<>();
     private static final Map<String, Playback> PLAYBACKS = new ConcurrentHashMap<>();
+    private static final Map<String, Path> CACHED_FILES = new ConcurrentHashMap<>();
 
     private record Target(String assetId, String world, double x, double y, double z, long elapsedMs, long receivedNanos) {}
     private record Playback(String assetId, Clip clip) {}
@@ -82,7 +83,12 @@ public final class WorldAudioController {
                     event.get("y").getAsDouble(), event.get("z").getAsDouble(), elapsed, System.nanoTime());
             DISC_TARGETS.put(eventId, target);
             if (!PLAYBACKS.containsKey(eventId)) {
-                com.aetherium.holomedia.client.network.MediaTransferClient.request(assetId);
+                Path cached = CACHED_FILES.get(assetId);
+                if (cached != null && Files.isRegularFile(cached)) {
+                    DECODER.execute(() -> load(eventId, assetId, cached));
+                } else {
+                    com.aetherium.holomedia.client.network.MediaTransferClient.request(assetId);
+                }
             }
         } catch (RuntimeException ex) {
             LOGGER.warn("Rejected invalid HoloMedia audio event: {}", ex.getMessage());
@@ -96,6 +102,7 @@ public final class WorldAudioController {
     }
 
     public static void assetReady(String assetId, Path file) {
+        CACHED_FILES.put(assetId, file);
         for (Map.Entry<String, Target> entry : allTargets().entrySet()) {
             if (entry.getValue().assetId().equals(assetId) && !PLAYBACKS.containsKey(entry.getKey())) {
                 String displayId = entry.getKey();
@@ -194,6 +201,7 @@ public final class WorldAudioController {
         PLAYBACKS.keySet().forEach(WorldAudioController::stop);
         TARGETS.clear();
         DISC_TARGETS.clear();
+        CACHED_FILES.clear();
         DECODER.shutdownNow();
     }
 }
