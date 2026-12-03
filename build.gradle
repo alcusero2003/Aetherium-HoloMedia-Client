@@ -19,6 +19,14 @@ dependencies {
     implementation "org.jcodec:jcodec-javase:0.2.5"
     include "org.jcodec:jcodec:0.2.5"
     include "org.jcodec:jcodec-javase:0.2.5"
+
+    // MP3 decoding for the Sakura Eternal title-screen soundtrack.
+    implementation "com.googlecode.soundlibs:mp3spi:1.9.5.4"
+    implementation "com.googlecode.soundlibs:tritonus-share:0.3.7.4"
+    implementation "javazoom:jlayer:1.0.1"
+    include "com.googlecode.soundlibs:mp3spi:1.9.5.4"
+    include "com.googlecode.soundlibs:tritonus-share:0.3.7.4"
+    include "javazoom:jlayer:1.0.1"
 }
 
 processResources {
