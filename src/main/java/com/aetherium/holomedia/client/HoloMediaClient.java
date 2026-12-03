@@ -28,7 +28,7 @@ public final class HoloMediaClient implements ClientModInitializer {
     public static final String MOD_ID = "aetherium_holomedia_client";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
     private static final String SAKURA_SOUNDTRACK_URL =
-            "https://www.youtube.com/watch?v=5nW_DbZvTxQ&list=RD-uB-JA5tn2M&index=3";
+            "https://www.youtube.com/shorts/EOWaYhJk0g8";
     public static final MediaCache MEDIA_CACHE = new MediaCache();
     public static final VideoCache VIDEO_CACHE = new VideoCache();
     private static KeyBinding openMediaKey;
