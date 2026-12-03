@@ -25,13 +25,15 @@ public final class DisplayRegistry {
     public static void applySnapshot(String json) {
         try {
             JsonArray array = JsonParser.parseString(json).getAsJsonArray();
+            Map<String, Display> previousSnapshot = new ConcurrentHashMap<>(DISPLAYS);
+            DISPLAYS.clear();
             Map<String, Display> next = new ConcurrentHashMap<>();
             for (JsonElement element : array) {
                 JsonObject o = element.getAsJsonObject();
                 String id = o.get("id").getAsString();
                 String type = o.get("type").getAsString();
                 String source = o.get("source").getAsString();
-                Display previous = DISPLAYS.get(id);
+                Display previous = previousSnapshot.get(id);
                 Display display = new Display(id, o.get("world").getAsString(),
                         o.get("x").getAsDouble(), o.get("y").getAsDouble(), o.get("z").getAsDouble(),
                         type, source, previous != null && previous.source().equals(source) ? previous.cachedImage() : null);
@@ -48,7 +50,6 @@ public final class DisplayRegistry {
                     });
                 }
             }
-            DISPLAYS.clear();
             DISPLAYS.putAll(next);
             HoloMediaClient.LOGGER.info("Received {} HoloMedia display definitions.", DISPLAYS.size());
         } catch (RuntimeException ex) {
