@@ -1,5 +1,6 @@
 package com.aetherium.holomedia.client.mixin;
 
+import com.aetherium.holomedia.client.SakuraMusicController;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.TitleScreen;
@@ -161,31 +162,30 @@ public abstract class SakuraTitleScreenMixin {
 
 
     private static void drawMusicPulse(DrawContext ctx, int w, int h, long t) {
-        // Two upbeat accents per second with a soft decay, designed to feel musical
-        // while remaining subtle behind the vanilla title-screen controls.
-        double phase = (t % 1000L) / 1000.0;
-        double beat = Math.exp(-phase * 7.0);
-        double offBeat = Math.exp(-Math.abs(phase - 0.5) * 10.0);
-        double energy = Math.max(beat, offBeat * 0.72);
-        int glow = MathHelper.clamp((int)(28 + energy * 105), 28, 133);
+        // The glow and equalizer now react to RMS energy sampled from the decoded MP3.
+        // When music is paused or disabled, the display settles instead of inventing a beat.
+        double energy = SakuraMusicController.getAudioEnergy();
+        int glow = MathHelper.clamp((int)(22 + energy * 190), 22, 212);
         int center = w / 2;
         int y = h - 18;
         int half = Math.max(46, Math.min(150, w / 7));
-        int width = (int)(half * (0.82 + energy * 0.18));
+        int width = (int)(half * (0.78 + energy * 0.22));
 
-        // Imperial red-violet line with a breathing gold core.
         ctx.fill(center - half, y, center + half, y + 3, 0x663C244F);
-        ctx.fill(center - width, y, center + width, y + 2, (glow << 24) | 0x9B315D);
-        ctx.fill(center - width / 2, y, center + width / 2, y + 2, (glow << 24) | 0xD9A64E);
+        if (energy > 0.015) {
+            ctx.fill(center - width, y, center + width, y + 2, (glow << 24) | 0x9B315D);
+            ctx.fill(center - width / 2, y, center + width / 2, y + 2, (glow << 24) | 0xD9A64E);
+        }
 
-        // Compact equalizer bars rise and fall in a repeating upbeat rhythm.
-        int bars =  twentyBars();
+        int bars = 20;
         for (int i = 0; i < bars; i++) {
-            double local = (t / 95.0 + i * 1.7);
-            int height = 2 + (int)((Math.sin(local) * 0.5 + 0.5) * (4 + energy * 10));
+            // Each bar has a slightly different response curve while sharing the live audio envelope.
+            double response = Math.max(0.0, energy * (0.62 + 0.38 * Math.sin(i * 0.83 + t / 170.0)));
+            int barHeight = 1 + (int)(response * (8 + (i % 5) * 2));
             int x = center - (bars * 5) / 2 + i * 5;
-            int alpha = MathHelper.clamp(95 + (int)(energy * 130), 95, 225);
-            ctx.fill(x, y - height - 2, x + 3, y - 2, (alpha << 24) | (i % 2 == 0 ? 0xD7A64E : 0xB64A78));
+            int alpha = MathHelper.clamp(70 + (int)(response * 180), 70, 245);
+            ctx.fill(x, y - barHeight - 2, x + 3, y - 2,
+                    (alpha << 24) | (i % 2 == 0 ? 0xD7A64E : 0xB64A78));
         }
     }
 
