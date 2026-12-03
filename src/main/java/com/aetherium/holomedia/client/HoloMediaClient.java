@@ -5,6 +5,7 @@ import com.aetherium.holomedia.client.display.HoloMediaRenderer;
 import com.aetherium.holomedia.client.media.MediaCache;
 import com.aetherium.holomedia.client.media.VideoCache;
 import com.aetherium.holomedia.client.network.DisplaySyncPayload;
+import com.aetherium.holomedia.client.network.AudioEventPayload;
 import com.aetherium.holomedia.client.network.MediaChunkPayload;
 import com.aetherium.holomedia.client.network.MediaRequestPayload;
 import com.aetherium.holomedia.client.network.MediaTransferClient;
@@ -35,11 +36,14 @@ public final class HoloMediaClient implements ClientModInitializer {
         HoloMediaRenderer.register();
         TransitionOverlay.register();
         PayloadTypeRegistry.playS2C().register(DisplaySyncPayload.ID, DisplaySyncPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(AudioEventPayload.ID, AudioEventPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(TransitionPayload.ID, TransitionPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(MediaRequestPayload.ID, MediaRequestPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(MediaChunkPayload.ID, MediaChunkPayload.CODEC);
         ClientPlayNetworking.registerGlobalReceiver(MediaChunkPayload.ID,
                 (payload, context) -> context.client().execute(() -> MediaTransferClient.accept(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(AudioEventPayload.ID,
+                (payload, context) -> context.client().execute(() -> WorldAudioController.applyEvent(payload.json())));
         ClientPlayNetworking.registerGlobalReceiver(DisplaySyncPayload.ID,
                 (payload, context) -> context.client().execute(() -> DisplayRegistry.applySnapshot(payload.json())));
         ClientPlayNetworking.registerGlobalReceiver(TransitionPayload.ID,
