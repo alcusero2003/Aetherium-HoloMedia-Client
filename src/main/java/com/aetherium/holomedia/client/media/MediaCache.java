@@ -2,6 +2,7 @@ package com.aetherium.holomedia.client.media;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.InetAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -105,9 +106,25 @@ public final class MediaCache implements AutoCloseable {
             throw new IllegalArgumentException("Only public HTTPS URLs on the standard port are accepted");
         }
         String host = uri.getHost().toLowerCase(Locale.ROOT);
+        if (host.startsWith("[") && host.endsWith("]")) host = host.substring(1, host.length() - 1);
         if (host.equals("localhost") || host.endsWith(".localhost") || host.endsWith(".local")
-                || host.matches("127\\..*") || host.equals("0.0.0.0") || host.equals("::1")) {
+                || host.endsWith(".internal") || host.endsWith(".lan") || host.endsWith(".home")
+                || host.endsWith(".arpa")) {
             throw new IllegalArgumentException("Local network media sources are not allowed");
+        }
+
+        // Check resolved addresses as well as host spelling: private IPs can be supplied as
+        // literals or hidden behind DNS names. Redirects remain disabled to prevent redirect-based bypasses.
+        try {
+            for (InetAddress address : InetAddress.getAllByName(host)) {
+                if (address.isAnyLocalAddress() || address.isLoopbackAddress()
+                        || address.isLinkLocalAddress() || address.isSiteLocalAddress()
+                        || address.isMulticastAddress()) {
+                    throw new IllegalArgumentException("Local or private network media sources are not allowed");
+                }
+            }
+        } catch (IOException ex) {
+            throw new IllegalArgumentException("Could not resolve the public media host", ex);
         }
         return uri;
     }
