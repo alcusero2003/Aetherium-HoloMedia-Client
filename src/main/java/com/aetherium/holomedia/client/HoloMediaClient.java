@@ -5,6 +5,7 @@ import com.aetherium.holomedia.client.display.HoloMediaRenderer;
 import com.aetherium.holomedia.client.media.MediaCache;
 import com.aetherium.holomedia.client.media.VideoCache;
 import com.aetherium.holomedia.client.network.DisplaySyncPayload;
+import com.aetherium.holomedia.client.network.TransitionPayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -30,6 +31,7 @@ public final class HoloMediaClient implements ClientModInitializer {
         HoloMediaRenderer.register();
         TransitionOverlay.register();
         PayloadTypeRegistry.playS2C().register(DisplaySyncPayload.ID, DisplaySyncPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(TransitionPayload.ID, TransitionPayload.CODEC);
         ClientPlayNetworking.registerGlobalReceiver(DisplaySyncPayload.ID,
                 (payload, context) -> context.client().execute(() -> DisplayRegistry.applySnapshot(payload.json())));
 
