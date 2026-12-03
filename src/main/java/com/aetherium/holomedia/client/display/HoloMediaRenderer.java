@@ -2,6 +2,7 @@ package com.aetherium.holomedia.client.display;
 
 import com.aetherium.holomedia.client.HoloMediaClient;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -19,7 +20,7 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
 import org.joml.Matrix4f;
 
-/** Renders cached image displays as camera-facing, world-space hologram panels. */
+/** Renders cached PNG/JPEG image displays as camera-facing, world-space hologram panels. */
 public final class HoloMediaRenderer {
     private record Texture(Path file, Identifier id, int width, int height) {}
     private static final Map<String, Texture> TEXTURES = new ConcurrentHashMap<>();
@@ -77,10 +78,15 @@ public final class HoloMediaRenderer {
         Texture existing = TEXTURES.get(id);
         if (existing != null && existing.file().equals(file)) return existing;
         if (!Files.isRegularFile(file)) return null;
-        NativeImage image = NativeImage.read(Files.newInputStream(file));
+        NativeImage image;
+        try (InputStream input = Files.newInputStream(file)) {
+            image = NativeImage.read(input);
+        }
+        int width = image.getWidth();
+        int height = image.getHeight();
         NativeImageBackedTexture backed = new NativeImageBackedTexture(image);
         Identifier textureId = client.getTextureManager().registerDynamicTexture("aetherium_holomedia_" + safeId(id), backed);
-        Texture created = new Texture(file, textureId, image.getWidth(), image.getHeight());
+        Texture created = new Texture(file, textureId, width, height);
         TEXTURES.put(id, created);
         return created;
     }
