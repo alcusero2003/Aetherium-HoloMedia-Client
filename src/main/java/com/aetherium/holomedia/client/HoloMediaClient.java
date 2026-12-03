@@ -6,8 +6,14 @@ import com.aetherium.holomedia.client.media.MediaCache;
 import com.aetherium.holomedia.client.network.DisplaySyncPayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.text.Text;
+import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -15,6 +21,7 @@ public final class HoloMediaClient implements ClientModInitializer {
     public static final String MOD_ID = "aetherium_holomedia_client";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
     public static final MediaCache MEDIA_CACHE = new MediaCache();
+    private static KeyBinding openMediaKey;
 
     @Override
     public void onInitializeClient() {
@@ -22,10 +29,20 @@ public final class HoloMediaClient implements ClientModInitializer {
         PayloadTypeRegistry.playS2C().register(DisplaySyncPayload.ID, DisplaySyncPayload.CODEC);
         ClientPlayNetworking.registerGlobalReceiver(DisplaySyncPayload.ID,
                 (payload, context) -> context.client().execute(() -> DisplayRegistry.applySnapshot(payload.json())));
+
+        openMediaKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.aetherium_holomedia.open_link", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_O,
+                "category.aetherium_holomedia"));
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (openMediaKey.wasPressed()) {
+                if (client.player != null) MediaLinkOpener.openLookedAt(client);
+            }
+        });
+
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             DisplayRegistry.clear();
             MEDIA_CACHE.close();
         });
-        LOGGER.info("Aetherium HoloMedia Client initialized. Sync channel and safe media cache ready.");
+        LOGGER.info("Aetherium HoloMedia Client initialized. GIF renderer and safe external media fallback ready.");
     }
 }
