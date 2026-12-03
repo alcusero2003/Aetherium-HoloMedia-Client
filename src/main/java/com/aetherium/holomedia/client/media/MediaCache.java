@@ -1,5 +1,7 @@
 package com.aetherium.holomedia.client.media;
 
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,9 +25,10 @@ import java.util.concurrent.Executors;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
+import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
 
-/** Bounded asynchronous PNG/JPEG/GIF cache. All network and image decoding runs off-thread. */
+/** Bounded asynchronous PNG/JPEG/GIF cache with GIF disposal/compositing support. */
 public final class MediaCache implements AutoCloseable {
     public static final long MAX_BYTES = 12L * 1024 * 1024;
     public static final int MAX_DIMENSION = 4096;
@@ -60,12 +63,11 @@ public final class MediaCache implements AutoCloseable {
 
     public CompletableFuture<MediaAsset> fetchImage(String rawUrl) {
         return CompletableFuture.supplyAsync(() -> {
-            Path source = null;
             try {
                 URI uri = validateUri(rawUrl);
                 Files.createDirectories(cacheDir);
                 String key = sha256(uri.toASCIIString());
-                source = cacheDir.resolve(key + ".source");
+                Path source = cacheDir.resolve(key + ".source");
                 if (!Files.isRegularFile(source) || Files.size(source) == 0 || Files.size(source) > MAX_BYTES) {
                     HttpRequest request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(20))
                             .header("Accept", "image/png,image/jpeg,image/gif")
@@ -115,34 +117,103 @@ public final class MediaCache implements AutoCloseable {
                 try { count = reader.getNumImages(true); } catch (IOException ex) { count = 1; }
                 if (count < 1) throw new IOException("Image contains no frames");
                 if (count > MAX_GIF_FRAMES) throw new IOException("GIF exceeds the 60-frame limit");
+
+                int canvasWidth = reader.getWidth(0);
+                int canvasHeight = reader.getHeight(0);
+                Node streamRoot = null;
+                try { streamRoot = reader.getStreamMetadata().getAsTree("javax_imageio_gif_stream_1.0"); }
+                catch (Exception ignored) { }
+                Node logicalScreen = find(streamRoot, "LogicalScreenDescriptor");
+                canvasWidth = intAttribute(logicalScreen, "logicalScreenWidth", canvasWidth);
+                canvasHeight = intAttribute(logicalScreen, "logicalScreenHeight", canvasHeight);
+                validateDimensions(canvasWidth, canvasHeight);
+
+                BufferedImage canvas = new BufferedImage(canvasWidth, canvasHeight, BufferedImage.TYPE_INT_ARGB);
+                Rectangle previousRect = null;
+                String previousDisposal = "none";
+                BufferedImage previousRestore = null;
+
                 for (int i = 0; i < count; i++) {
-                    BufferedImage image = reader.read(i);
-                    int width = image.getWidth(), height = image.getHeight();
-                    if (width < 1 || height < 1 || width > MAX_DIMENSION || height > MAX_DIMENSION
-                            || (long) width * height > MAX_PIXELS) {
-                        throw new IOException("Image dimensions exceed the safe limit");
+                    BufferedImage raw = reader.read(i);
+                    Node metadata = null;
+                    try { metadata = reader.getImageMetadata(i).getAsTree("javax_imageio_gif_image_1.0"); }
+                    catch (Exception ignored) { }
+                    Node descriptor = find(metadata, "ImageDescriptor");
+                    int left = intAttribute(descriptor, "imageLeftPosition", 0);
+                    int top = intAttribute(descriptor, "imageTopPosition", 0);
+                    int frameWidth = raw.getWidth(), frameHeight = raw.getHeight();
+                    validateDimensions(frameWidth, frameHeight);
+
+                    if (i > 0 && previousRect != null) {
+                        if ("restoreToBackgroundColor".equals(previousDisposal)) {
+                            Graphics2D clear = canvas.createGraphics();
+                            clear.setComposite(java.awt.AlphaComposite.Clear);
+                            clear.fill(previousRect);
+                            clear.dispose();
+                        } else if ("restoreToPrevious".equals(previousDisposal) && previousRestore != null) {
+                            canvas = copy(previousRestore);
+                        }
                     }
+
+                    BufferedImage beforeDraw = "restoreToPrevious".equals(disposal(metadata)) ? copy(canvas) : null;
+                    Graphics2D graphics = canvas.createGraphics();
+                    graphics.setComposite(java.awt.AlphaComposite.SrcOver);
+                    graphics.drawImage(raw, left, top, null);
+                    graphics.dispose();
+
                     Path frameFile = cacheDir.resolve(key + "-frame-" + i + ".png");
-                    if (!Files.isRegularFile(frameFile)) ImageIO.write(image, "png", frameFile.toFile());
-                    int delay = count == 1 ? 1000 : readGifDelay(reader.getImageMetadata(i));
+                    ImageIO.write(copy(canvas), "png", frameFile.toFile());
+                    int delay = count == 1 ? 1000 : readGifDelay(metadata);
                     frames.add(new Frame(frameFile, delay));
                     total += delay;
+
+                    previousRect = new Rectangle(left, top, frameWidth, frameHeight)
+                            .intersection(new Rectangle(0, 0, canvasWidth, canvasHeight));
+                    previousDisposal = disposal(metadata);
+                    previousRestore = beforeDraw;
                 }
             } finally { reader.dispose(); }
         }
-        return new MediaAsset(frames, total);
+        return new MediaAsset(frames, Math.max(1, total));
     }
 
-    private static int readGifDelay(javax.imageio.metadata.IIOMetadata metadata) {
-        try {
-            Node root = metadata.getAsTree("javax_imageio_gif_image_1.0");
-            Node control = find(root, "GraphicControlExtension");
-            if (control != null && control.getAttributes() != null) {
-                Node delay = control.getAttributes().getNamedItem("delayTime");
-                if (delay != null) return Math.max(50, Math.min(10000, Integer.parseInt(delay.getNodeValue()) * 10));
-            }
-        } catch (Exception ignored) { }
-        return 100;
+    private static BufferedImage copy(BufferedImage source) {
+        BufferedImage result = new BufferedImage(source.getWidth(), source.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = result.createGraphics();
+        graphics.drawImage(source, 0, 0, null);
+        graphics.dispose();
+        return result;
+    }
+
+    private static void validateDimensions(int width, int height) throws IOException {
+        if (width < 1 || height < 1 || width > MAX_DIMENSION || height > MAX_DIMENSION
+                || (long) width * height > MAX_PIXELS) {
+            throw new IOException("Image dimensions exceed the safe limit");
+        }
+    }
+
+    private static String disposal(Node metadata) {
+        Node control = find(metadata, "GraphicControlExtension");
+        return attribute(control, "disposalMethod", "none");
+    }
+
+    private static int readGifDelay(Node metadata) {
+        Node control = find(metadata, "GraphicControlExtension");
+        int centiseconds = intAttribute(control, "delayTime", 10);
+        return Math.max(50, Math.min(10000, centiseconds * 10));
+    }
+
+    private static int intAttribute(Node node, String name, int fallback) {
+        try { return Integer.parseInt(attribute(node, name, Integer.toString(fallback))); }
+        catch (NumberFormatException ignored) { return fallback; }
+    }
+
+    private static String attribute(Node node, String name, String fallback) {
+        if (node == null) return fallback;
+        NamedNodeMap attributes = node.getAttributes();
+        if (attributes == null) return fallback;
+        Node value = attributes.getNamedItem(name);
+        return value == null ? fallback : value.getNodeValue();
     }
 
     private static Node find(Node node, String name) {
