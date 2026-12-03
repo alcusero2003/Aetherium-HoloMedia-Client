@@ -4,6 +4,8 @@ import com.aetherium.holomedia.client.HoloMediaClient;
 import com.aetherium.holomedia.client.media.MediaCache;
 import com.aetherium.holomedia.client.media.MediaCache.MediaAsset;
 import com.aetherium.holomedia.client.media.VideoCache.VideoPlayback;
+import com.aetherium.holomedia.client.network.MediaTransferClient;
+import java.nio.file.Path;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -66,6 +68,11 @@ public final class DisplayRegistry {
             DISPLAYS.putAll(next);
             for (Display display : next.values()) {
                 if ("image".equals(display.type()) && display.cachedMedia() == null && !display.source().isBlank()) {
+                    String serverAsset = serverAssetId(display.source());
+                    if (serverAsset != null) {
+                        MediaTransferClient.request(serverAsset);
+                        continue;
+                    }
                     HoloMediaClient.MEDIA_CACHE.fetchImage(display.source()).whenComplete((media, error) -> {
                         if (error != null) {
                             HoloMediaClient.LOGGER.warn("Could not cache HoloMedia image '{}': {}", display.id(), error.getMessage());
@@ -76,6 +83,11 @@ public final class DisplayRegistry {
                                         ? current.withCachedMedia(media) : current);
                     });
                 } else if ("video".equals(display.type()) && display.cachedVideo() == null && !display.source().isBlank()) {
+                    String serverAsset = serverAssetId(display.source());
+                    if (serverAsset != null) {
+                        MediaTransferClient.request(serverAsset);
+                        continue;
+                    }
                     HoloMediaClient.VIDEO_CACHE.fetchVideo(display.id(), display.source()).whenComplete((video, error) -> {
                         if (error != null) {
                             HoloMediaClient.LOGGER.warn("Could not start HoloMedia video '{}': {}", display.id(), error.getMessage());
@@ -91,6 +103,40 @@ public final class DisplayRegistry {
             HoloMediaClient.LOGGER.info("Received {} HoloMedia display definitions.", DISPLAYS.size());
         } catch (RuntimeException ex) {
             HoloMediaClient.LOGGER.warn("Rejected invalid HoloMedia display snapshot.", ex);
+        }
+    }
+
+
+    private static String serverAssetId(String source) {
+        if (source == null || !source.startsWith("aetherium://asset/")) return null;
+        String id = source.substring("aetherium://asset/".length());
+        return id.matches("[A-Za-z0-9_-]{1,40}") ? id : null;
+    }
+
+    /** Called after a complete asset has been hash-verified and written to the local cache. */
+    public static void assetReady(String assetId, Path file) {
+        for (Display display : DISPLAYS.values()) {
+            if (!("aetherium://asset/" + assetId).equals(display.source())) continue;
+            if ("image".equals(display.type())) {
+                HoloMediaClient.MEDIA_CACHE.loadLocal(assetId, file).whenComplete((media, error) -> {
+                    if (error != null) {
+                        HoloMediaClient.LOGGER.warn("Could not decode server image/GIF '{}': {}", assetId, error.getMessage());
+                        return;
+                    }
+                    DISPLAYS.computeIfPresent(display.id(), (key, current) ->
+                            current.source().equals(display.source()) ? current.withCachedMedia(media) : current);
+                });
+            } else if ("video".equals(display.type())) {
+                HoloMediaClient.VIDEO_CACHE.loadLocalVideo(display.id(), file).whenComplete((video, error) -> {
+                    if (error != null) {
+                        HoloMediaClient.LOGGER.warn("Could not decode server MP4 '{}': {}", assetId, error.getMessage());
+                        return;
+                    }
+                    boolean attached = DISPLAYS.computeIfPresent(display.id(), (key, current) ->
+                            current.source().equals(display.source()) ? current.withCachedVideo(video) : current) != null;
+                    if (!attached) video.close();
+                });
+            }
         }
     }
 
