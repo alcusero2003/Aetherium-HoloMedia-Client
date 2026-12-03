@@ -9,7 +9,7 @@ import net.minecraft.text.Text;
  * Sakura-inspired AETHERIUM travel overlay.
  *
  * This is a world-transition effect, not the initial Minecraft loading screen.
- * The bar represents the transition animation timeline, never chunk progress.
+ * No progress percentage is shown until an authoritative client/server loading signal exists.
  */
 public final class TransitionOverlay {
     private static final long DURATION_MS = 3600L;
@@ -96,18 +96,18 @@ public final class TransitionOverlay {
         context.drawTextWithShadow(client.textRenderer, Text.literal(message),
                 textX, top + 39, 0xFFF0EAF8);
 
-        // Ornate imperial progress rail: this is animation time, not server load percentage.
-        int barLeft = textX;
-        int barRight = right - 22;
-        int barTop = top + 70;
-        context.fill(barLeft - 3, barTop - 3, barRight + 3, barTop + 11, 0xFF8E6A32);
-        context.fill(barLeft, barTop, barRight, barTop + 8, 0xFF302344);
-        context.fill(barLeft, barTop, barRight, barTop + 1, 0xFFB83C48);
-        int filled = Math.max(1, Math.round((barRight - barLeft) * progress));
-        context.fill(barLeft, barTop + 1, barLeft + filled, barTop + 7, 0xFF8C315B);
-        context.fill(barLeft, barTop + 1, barLeft + filled, barTop + 3, 0xFFD5AD5A);
-        context.drawTextWithShadow(client.textRenderer, Text.literal("TRANSICIÓN"),
-                barRight - client.textRenderer.getWidth("TRANSICIÓN"), top + 19, 0xFFE9C9A0);
+        // No fabricated progress bar: the server currently sends a transition cue,
+        // not an authoritative percentage for client chunk/world loading.
+        // Keep a static imperial divider until a real progress source is available.
+        int railLeft = textX;
+        int railRight = right - 22;
+        int railY = top + 73;
+        context.fill(railLeft, railY, railRight, railY + 2, 0xFF302344);
+        context.fill(railLeft, railY, railRight, railY + 1, 0xFF8E6A32);
+        context.fill(railLeft + 12, railY - 1, railLeft + 18, railY + 3, 0xFFD5AD5A);
+        context.fill(railRight - 18, railY - 1, railRight - 12, railY + 3, 0xFFD5AD5A);
+        context.drawTextWithShadow(client.textRenderer, Text.literal("VIAJE ENTRE MUNDOS"),
+                railRight - client.textRenderer.getWidth("VIAJE ENTRE MUNDOS"), top + 19, 0xFFE9C9A0);
         context.drawTextWithShadow(client.textRenderer, Text.literal("EL MUNDO TE ESPERA"),
                 textX, top + 89, 0xFFB8A9D0);
     }
