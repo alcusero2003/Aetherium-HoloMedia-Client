@@ -134,7 +134,13 @@ public final class WorldAudioController {
                 FloatControl gain = (FloatControl) clip.getControl(FloatControl.Type.MASTER_GAIN);
                 gain.setValue((float) Math.max(gain.getMinimum(), Math.min(0.0, 20.0 * Math.log10(linear))));
             }
-            if (!clip.isRunning()) clip.loop(Clip.LOOP_CONTINUOUSLY);
+            if (!clip.isRunning()) {
+                long elapsed = target.elapsedMs() + Math.max(0L, (System.nanoTime() - target.receivedNanos()) / 1_000_000L);
+                if (clip.getMicrosecondLength() > 0) {
+                    clip.setMicrosecondPosition((elapsed * 1000L) % clip.getMicrosecondLength());
+                }
+                clip.loop(Clip.LOOP_CONTINUOUSLY);
+            }
         }
     }
 
