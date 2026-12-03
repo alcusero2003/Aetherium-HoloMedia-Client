@@ -98,16 +98,33 @@ public final class VideoCache implements AutoCloseable {
             } catch (Exception ex) {
                 throw new java.util.concurrent.CompletionException(ex);
             }
-        }, downloads).thenApply(downloaded -> {
-            java.util.concurrent.atomic.AtomicReference<VideoPlayback> self = new java.util.concurrent.atomic.AtomicReference<>();
-            VideoPlayback playback = new VideoPlayback(displayId, downloaded.source(),
-                    cacheDir.resolve(downloaded.key() + "-live-frame.png"), () -> active.remove(displayId, self.get()));
-            self.set(playback);
-            VideoPlayback old = active.put(displayId, playback);
-            if (old != null) old.close();
-            playback.start();
-            return playback;
-        });
+        }, downloads).thenApply(downloaded -> startPlayback(displayId, downloaded.source()));
+    }
+
+    public CompletableFuture<VideoPlayback> loadLocalVideo(String displayId, Path source) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                if (!Files.isRegularFile(source) || Files.size(source) <= 0 || Files.size(source) > MAX_VIDEO_BYTES) {
+                    throw new IOException("Server MP4 is missing or exceeds the 128 MiB limit");
+                }
+                Files.createDirectories(cacheDir);
+                return startPlayback(displayId, source);
+            } catch (Exception ex) {
+                throw new java.util.concurrent.CompletionException(ex);
+            }
+        }, downloads);
+    }
+
+    private VideoPlayback startPlayback(String displayId, Path source) {
+        String key = source.getFileName().toString().replaceAll("[^A-Za-z0-9_-]", "_");
+        java.util.concurrent.atomic.AtomicReference<VideoPlayback> self = new java.util.concurrent.atomic.AtomicReference<>();
+        VideoPlayback playback = new VideoPlayback(displayId, source,
+                cacheDir.resolve(key + "-live-frame.png"), () -> active.remove(displayId, self.get()));
+        self.set(playback);
+        VideoPlayback old = active.put(displayId, playback);
+        if (old != null) old.close();
+        playback.start();
+        return playback;
     }
 
     private record Downloaded(String key, Path source) {}
