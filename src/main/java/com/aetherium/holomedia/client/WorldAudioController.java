@@ -203,12 +203,17 @@ public final class WorldAudioController {
         }
     }
 
-    public static void close() {
+    /** Clears server-owned playback state when leaving a multiplayer session, but keeps the decoder alive. */
+    public static void clearSession() {
         PLAYBACKS.keySet().forEach(WorldAudioController::stop);
         TARGETS.clear();
         DISC_TARGETS.clear();
         CACHED_FILES.clear();
         LOADING.clear();
+    }
+
+    public static void close() {
+        clearSession();
         DECODER.shutdownNow();
     }
 }
