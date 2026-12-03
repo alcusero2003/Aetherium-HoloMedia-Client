@@ -28,6 +28,7 @@ public final class HoloMediaClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         HoloMediaRenderer.register();
+        TransitionOverlay.register();
         PayloadTypeRegistry.playS2C().register(DisplaySyncPayload.ID, DisplaySyncPayload.CODEC);
         ClientPlayNetworking.registerGlobalReceiver(DisplaySyncPayload.ID,
                 (payload, context) -> context.client().execute(() -> DisplayRegistry.applySnapshot(payload.json())));
@@ -36,6 +37,7 @@ public final class HoloMediaClient implements ClientModInitializer {
                 "key.aetherium_holomedia.open_link", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_O,
                 "category.aetherium_holomedia"));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            TransitionOverlay.tick(client);
             while (openMediaKey.wasPressed()) {
                 if (client.player != null) MediaLinkOpener.openLookedAt(client);
             }
@@ -46,6 +48,6 @@ public final class HoloMediaClient implements ClientModInitializer {
             MEDIA_CACHE.close();
             VIDEO_CACHE.close();
         });
-        LOGGER.info("Aetherium HoloMedia Client initialized. GIF renderer and safe external media fallback ready.");
+        LOGGER.info("Aetherium HoloMedia Client initialized. GIF renderer, media fallback and AETHERIUM transition bar ready.");
     }
 }
