@@ -1,38 +1,35 @@
 # Aetherium HoloMedia Client
 
-Optional Fabric client companion for advanced AETHERIUM multimedia displays.
+Optional Fabric client companion for advanced AETHERIUM world-space media panels.
 
 ## Target environment
-
 - Minecraft 1.21.4
-- Fabric
+- Fabric Loader and Fabric API
 - Java 21
-- Server counterpart: `Aetherium-HoloMedia` (Paper 1.21.4)
+- Server counterpart: [Aetherium-HoloMedia](https://github.com/alcusero2003/Aetherium-HoloMedia) (Paper 1.21.4)
 
-## Planned capabilities
+## Implemented
+- Receives server-authoritative display snapshots through `aetherium:holomedia_sync`.
+- Renders world-space image panels with configurable dimensions, vertical offset, yaw/pitch or camera-facing orientation.
+- Asynchronous HTTPS PNG/JPEG download and local cache.
+- Network safeguards: standard HTTPS port only, private/local host rejection, redirects disabled, 12 MiB download cap, 4096-pixel dimension cap and 12-megapixel pixel cap.
+- Build JARs are published as GitHub Release assets to avoid consuming Actions artifact storage.
 
-- Render synchronized image and animated-image surfaces in the 3D world.
-- Render advanced hologram materials, transitions and display effects.
-- Provide local media cache with explicit size limits and cleanup.
-- Per-player audio controls and playback preferences.
-- Custom cinematic/loading presentation where supported by Minecraft client lifecycle.
-- Receive authenticated, versioned display instructions from the Paper plugin.
+## Current media support
+- Static PNG and JPEG image panels are implemented.
+- GIF animation, video playback, audio playback and YouTube in-world embedding are not implemented yet.
+- A YouTube URL is not itself a playable video stream. Any future in-game player must comply with official embed/player requirements; do not extract streams, download media, remove ads or bypass restrictions.
+- If an official embedded player cannot be supported reliably, the mod must offer a clear open-in-browser fallback instead of pretending to play video inside Minecraft.
 
-## YouTube support — implementation constraint
+## Install
+1. Install Fabric Loader for Minecraft 1.21.4.
+2. Install the matching Fabric API version.
+3. Download the latest non-sources JAR from:
+   https://github.com/alcusero2003/Aetherium-HoloMedia-Client/releases
+4. Place the mod JAR in the client's `mods` folder.
+5. Join a server running the matching Paper HoloMedia plugin.
 
-A normal Fabric screen renderer cannot directly play a YouTube webpage. In-world YouTube playback requires a compliant embedded-player/browser integration, compatible with YouTube's official player requirements and the client's runtime. Do not extract streams, download YouTube media, remove ads, or bypass player restrictions.
+The companion is optional. Players without it will not see the advanced remote image panels.
 
-The implementation must first validate whether a supported embedded-player approach can be shipped safely and reliably. If not, provide an explicit open-in-browser fallback rather than pretending the video is playing inside Minecraft.
-
-## Architecture requirements
-
-- Keep server permissions and display ownership authoritative on Paper.
-- Validate all network URLs and reject unsafe schemes.
-- Do not execute arbitrary remote scripts or accept arbitrary local file paths.
-- Use bounded texture dimensions, memory budgets, download sizes and cache lifetime.
-- Avoid blocking the render thread; perform I/O asynchronously and marshal texture updates safely.
-- Gracefully degrade when the companion mod is absent or a media backend is unavailable.
-
-## Status
-
-Repository initialized. Fabric project scaffolding, rendering backend, protocol and automated builds are pending.
+## Build
+Run `gradle clean build` with Java 21. GitHub Actions publishes the runnable client JAR as a Release asset after successful pushes to `main`.
