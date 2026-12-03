@@ -32,32 +32,41 @@ public final class MediaTransferClient {
             HoloMediaClient.LOGGER.warn("The server does not support HoloMedia asset transfers yet.");
             return;
         }
-        ClientPlayNetworking.send(new MediaRequestPayload(assetId));
+        try {
+            ClientPlayNetworking.send(new MediaRequestPayload(assetId));
+        } catch (RuntimeException ex) {
+            REQUESTED.remove(assetId);
+            HoloMediaClient.LOGGER.warn("Could not request HoloMedia asset '{}': {}", assetId, ex.getMessage());
+        }
     }
 
     public static void accept(MediaChunkPayload chunk) {
+        String key = null;
+        Transfer transfer = null;
         try {
-            if (!chunk.assetId().matches("[A-Za-z0-9_-]{1,40}")
+            if (chunk == null || !chunk.assetId().matches("[A-Za-z0-9_-]{1,40}")
                     || !chunk.sha256().matches("[a-fA-F0-9]{64}")
                     || chunk.totalBytes() < 1 || chunk.totalBytes() > MAX_ASSET_BYTES
                     || chunk.total() < 1 || chunk.total() > 6000
                     || chunk.total() != (chunk.totalBytes() + CHUNK_BYTES - 1) / CHUNK_BYTES
                     || chunk.index() < 0 || chunk.index() >= chunk.total()
-                    || chunk.data().length < 1 || chunk.data().length > CHUNK_BYTES) {
+                    || chunk.data() == null || chunk.data().length < 1 || chunk.data().length > CHUNK_BYTES) {
                 throw new IOException("Invalid media chunk metadata");
+            }
+            if (!REQUESTED.contains(chunk.assetId())) {
+                throw new IOException("Unrequested media chunk");
             }
             int expected = (int) Math.min(CHUNK_BYTES, chunk.totalBytes() - (long) chunk.index() * CHUNK_BYTES);
             if (chunk.data().length != expected) throw new IOException("Invalid media chunk length");
 
-            String key = chunk.assetId() + ":" + chunk.sha256().toLowerCase();
-            Transfer transfer = ACTIVE.computeIfAbsent(key, ignored -> {
+            key = chunk.assetId() + ":" + chunk.sha256().toLowerCase();
+            transfer = ACTIVE.computeIfAbsent(key, ignored -> {
                 try { return new Transfer(chunk.assetId(), chunk.sha256().toLowerCase(), chunk.total(), chunk.totalBytes()); }
                 catch (IOException ex) { throw new java.util.concurrent.CompletionException(ex); }
             });
             if (transfer.total != chunk.total() || transfer.size != chunk.totalBytes()) {
                 throw new IOException("Inconsistent media transfer metadata");
             }
-            if (transfer.received.get(chunk.index())) return;
             synchronized (transfer) {
                 if (transfer.received.get(chunk.index())) return;
                 transfer.file.seek((long) chunk.index() * CHUNK_BYTES);
@@ -67,6 +76,13 @@ public final class MediaTransferClient {
                 if (transfer.receivedCount == transfer.total) finish(key, transfer);
             }
         } catch (Exception ex) {
+            if (transfer != null) {
+                if (key != null) ACTIVE.remove(key, transfer);
+                transfer.closeQuietly();
+                REQUESTED.remove(transfer.assetId);
+            } else if (chunk != null && chunk.assetId() != null) {
+                REQUESTED.remove(chunk.assetId());
+            }
             HoloMediaClient.LOGGER.warn("Rejected HoloMedia transfer chunk: {}", ex.getMessage());
         }
     }
@@ -83,9 +99,6 @@ public final class MediaTransferClient {
             actual = HexFormat.of().formatHex(digest.digest());
         }
         if (!actual.equalsIgnoreCase(transfer.hash)) {
-            Files.deleteIfExists(transfer.part);
-            ACTIVE.remove(key);
-            REQUESTED.remove(transfer.assetId);
             throw new IOException("Media SHA-256 verification failed");
         }
         Path target = ROOT.resolve(transfer.assetId + "-" + transfer.hash + ".asset");
@@ -95,7 +108,7 @@ public final class MediaTransferClient {
         } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
             Files.move(transfer.part, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         }
-        ACTIVE.remove(key);
+        ACTIVE.remove(key, transfer);
         HoloMediaClient.LOGGER.info("Downloaded official HoloMedia asset '{}'.", transfer.assetId);
         DisplayRegistry.assetReady(transfer.assetId, target);
     }
