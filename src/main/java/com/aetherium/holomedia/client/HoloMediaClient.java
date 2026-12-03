@@ -5,6 +5,7 @@ import com.aetherium.holomedia.client.display.HoloMediaRenderer;
 import com.aetherium.holomedia.client.media.MediaCache;
 import com.aetherium.holomedia.client.media.VideoCache;
 import com.aetherium.holomedia.client.network.DisplaySyncPayload;
+import com.aetherium.holomedia.client.network.AudioEventPayload;
 import com.aetherium.holomedia.client.network.MediaChunkPayload;
 import com.aetherium.holomedia.client.network.MediaRequestPayload;
 import com.aetherium.holomedia.client.network.MediaTransferClient;
@@ -14,6 +15,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
@@ -35,11 +37,14 @@ public final class HoloMediaClient implements ClientModInitializer {
         HoloMediaRenderer.register();
         TransitionOverlay.register();
         PayloadTypeRegistry.playS2C().register(DisplaySyncPayload.ID, DisplaySyncPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(AudioEventPayload.ID, AudioEventPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(TransitionPayload.ID, TransitionPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(MediaRequestPayload.ID, MediaRequestPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(MediaChunkPayload.ID, MediaChunkPayload.CODEC);
         ClientPlayNetworking.registerGlobalReceiver(MediaChunkPayload.ID,
                 (payload, context) -> context.client().execute(() -> MediaTransferClient.accept(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(AudioEventPayload.ID,
+                (payload, context) -> context.client().execute(() -> WorldAudioController.applyEvent(payload.json())));
         ClientPlayNetworking.registerGlobalReceiver(DisplaySyncPayload.ID,
                 (payload, context) -> context.client().execute(() -> DisplayRegistry.applySnapshot(payload.json())));
         ClientPlayNetworking.registerGlobalReceiver(TransitionPayload.ID,
@@ -55,6 +60,8 @@ public final class HoloMediaClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             TransitionOverlay.tick(client);
             SakuraMusicController.tick(client.currentScreen instanceof net.minecraft.client.gui.screen.TitleScreen);
+            WorldAudioController.tick(client);
+            MediaTransferClient.tick();
             while (openMediaKey.wasPressed()) {
                 if (client.player != null) MediaLinkOpener.openLookedAt(client);
             }
@@ -68,10 +75,17 @@ public final class HoloMediaClient implements ClientModInitializer {
             }
         });
 
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            DisplayRegistry.clear();
+            MediaTransferClient.clear();
+            WorldAudioController.clearSession();
+        });
+
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             DisplayRegistry.clear();
             MediaTransferClient.clear();
             SakuraMusicController.close();
+            WorldAudioController.close();
             MEDIA_CACHE.close();
             VIDEO_CACHE.close();
         });

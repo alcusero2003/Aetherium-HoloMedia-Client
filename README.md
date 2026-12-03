@@ -9,7 +9,8 @@ Optional Fabric client companion for Paper 1.21.4 servers.
 - Direct HTTPS MP4 panels decoded in-world with the pure-Java JCodec decoder (H.264).
 - Server-synchronized size, position, height offset and orientation.
 - Bounded asynchronous media downloads, image/video dimensions, GIF frame count and private-network rejection.
-- External-player fallback for YouTube and audio links.
+- Spatial in-world audio holograms for server-owned MP3/WAV assets, with a shared playback timeline, automatic download and proximity attenuation.
+- External-player fallback for YouTube and external audio URLs.
 - Sakura Eternal title-screen soundtrack: downloads the configured MP3 asynchronously, decodes it locally, loops on the title screen, pauses outside the title screen, and can be toggled with **K**.
 
 ## Sakura Eternal soundtrack
@@ -19,6 +20,16 @@ The title-screen soundtrack is loaded from the AETHERIUM-MUSIC-ASSETS GitHub rep
 MP3 decoding is bundled in the client mod; no separate player is required. Download and decoding run on a daemon thread so the Minecraft render thread is not blocked. The audio pauses when leaving the title screen and resumes when returning. Press **K** to enable or disable it. Java Sound audio-device support is required.
 
 Keep the author's permission and any supplied attribution details with the project's asset records. If the author specifies a credit line, include that exact wording in the public AETHERIUM credits.
+
+## Synchronized in-world audio
+
+1. Copy an authorized `.mp3` or `.wav` file into `plugins/AetheriumHoloMedia/media/audio/`.
+2. Register it with `/hm library add <id> audio <filename>`.
+3. Create or select a HoloMedia display and assign it with `/hm setasset <display> <id>`.
+4. Install this optional Fabric client mod on players' clients. The server transfers the asset through the existing bounded, SHA-256-verified plugin channel; clients do not need to upload or configure the file.
+5. Audio follows the hologram: it loops while the player is within 40 blocks, fades with distance, and pauses outside range or in another world. A server-side start timestamp lets clients seek to the same playback position after downloading.
+
+The first implementation uses Java Sound on the player's computer. Output-device support is required; Minecraft's in-game master/music sliders do not currently control this Java Sound stream. Vanilla clients cannot play these custom audio holograms. Use MP3 or WAV for the supported formats; OGG is not guaranteed by the current decoder.
 
 ## In-world MP4 panels
 
