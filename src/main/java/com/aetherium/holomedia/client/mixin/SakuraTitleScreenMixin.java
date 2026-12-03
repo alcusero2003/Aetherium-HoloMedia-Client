@@ -128,6 +128,9 @@ public abstract class SakuraTitleScreenMixin {
         drawGear(ctx, w - 52, h / 3, 15, t);
         drawGear(ctx, 52, h / 2, 10, -t);
 
+        // Beat-inspired energy pulse. This is a visual tempo animation, not audio analysis.
+        drawMusicPulse(ctx, w, h, t);
+
         // AETHERIUM identity plaque, kept in the upper-left safe area.
         drawBrand(ctx, MinecraftClient.getInstance(), t);
     }
@@ -154,6 +157,40 @@ public abstract class SakuraTitleScreenMixin {
         ctx.drawTextWithShadow(client.textRenderer, "MAS ALLA DEL CIELO", x + 34, y + 21, 0xFFB8B2C5);
         int shimmerX = x + 33 + Math.floorMod((int)(t / 24), 132);
         ctx.fill(shimmerX, y + 34, Math.min(x + 169, shimmerX + 9), y + 35, 0xFFDCC078);
+    }
+
+
+    private static void drawMusicPulse(DrawContext ctx, int w, int h, long t) {
+        // Two upbeat accents per second with a soft decay, designed to feel musical
+        // while remaining subtle behind the vanilla title-screen controls.
+        double phase = (t % 1000L) / 1000.0;
+        double beat = Math.exp(-phase * 7.0);
+        double offBeat = Math.exp(-Math.abs(phase - 0.5) * 10.0);
+        double energy = Math.max(beat, offBeat * 0.72);
+        int glow = MathHelper.clamp((int)(28 + energy * 105), 28, 133);
+        int center = w / 2;
+        int y = h - 18;
+        int half = Math.max(46, Math.min(150, w / 7));
+        int width = (int)(half * (0.82 + energy * 0.18));
+
+        // Imperial red-violet line with a breathing gold core.
+        ctx.fill(center - half, y, center + half, y + 3, 0x663C244F);
+        ctx.fill(center - width, y, center + width, y + 2, (glow << 24) | 0x9B315D);
+        ctx.fill(center - width / 2, y, center + width / 2, y + 2, (glow << 24) | 0xD9A64E);
+
+        // Compact equalizer bars rise and fall in a repeating upbeat rhythm.
+        int bars =  twentyBars();
+        for (int i = 0; i < bars; i++) {
+            double local = (t / 95.0 + i * 1.7);
+            int height = 2 + (int)((Math.sin(local) * 0.5 + 0.5) * (4 + energy * 10));
+            int x = center - (bars * 5) / 2 + i * 5;
+            int alpha = MathHelper.clamp(95 + (int)(energy * 130), 95, 225);
+            ctx.fill(x, y - height - 2, x + 3, y - 2, (alpha << 24) | (i % 2 == 0 ? 0xD7A64E : 0xB64A78));
+        }
+    }
+
+    private static int twentyBars() {
+        return 20;
     }
 
     private static void drawPagoda(DrawContext ctx, int x, int base, int height) {
