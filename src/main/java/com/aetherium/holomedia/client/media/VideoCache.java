@@ -26,7 +26,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.imageio.ImageIO;
 import org.jcodec.api.FrameGrab;
-import org.jcodec.api.awt.AWTUtil;
+import org.jcodec.scale.AWTUtil;
 import org.jcodec.common.io.NIOUtils;
 import org.jcodec.common.model.Picture;
 
