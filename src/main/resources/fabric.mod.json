@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "aetherium_holomedia_client",
+  "version": "${version}",
+  "name": "Aetherium HoloMedia Client",
+  "description": "Optional client companion for AETHERIUM multimedia displays.",
+  "authors": ["AETHERIUM"],
+  "environment": "client",
+  "entrypoints": { "client": ["com.aetherium.holomedia.client.HoloMediaClient"] },
+  "depends": {
+    "fabricloader": ">=0.16.10",
+    "minecraft": "~1.21.4",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
