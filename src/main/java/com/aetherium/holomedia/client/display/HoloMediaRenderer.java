@@ -58,8 +58,8 @@ public final class HoloMediaRenderer {
                 if (display.billboard()) {
                     matrices.multiply(context.camera().getRotation());
                 } else {
-                    matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(display.yaw()));
-                    matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(display.pitch()));
+                    matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) display.yaw()));
+                    matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees((float) display.pitch()));
                 }
                 Matrix4f matrix = matrices.peek().getPositionMatrix();
                 VertexConsumer vertices = context.consumers().getBuffer(RenderLayer.getEntityTranslucent(texture.id()));
