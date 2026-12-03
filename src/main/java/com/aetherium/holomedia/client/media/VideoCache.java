@@ -178,6 +178,10 @@ public final class VideoCache implements AutoCloseable {
                         Picture picture;
                         while (running.get() && (picture = grab.getNativeFrame()) != null) {
                             // Decode all reference frames, publish about 10 frames per second.
+                            if (picture.getWidth() < 1 || picture.getHeight() < 1 || picture.getWidth() > 4096
+                                    || picture.getHeight() > 4096 || (long) picture.getWidth() * picture.getHeight() > 12_000_000L) {
+                                throw new IOException("Decoded video frame exceeds the safe 4096px / 12 MP limit");
+                            }
                             if ((decoded++ % 3) != 0) continue;
                             BufferedImage image = AWTUtil.toBufferedImage(picture);
                             BufferedImage bounded = scale(image);
