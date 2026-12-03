@@ -1,6 +1,7 @@
 package com.aetherium.holomedia.client;
 
 import com.aetherium.holomedia.client.display.DisplayRegistry;
+import com.aetherium.holomedia.client.display.HoloMediaRenderer;
 import com.aetherium.holomedia.client.media.MediaCache;
 import com.aetherium.holomedia.client.network.DisplaySyncPayload;
 import net.fabricmc.api.ClientModInitializer;
@@ -17,6 +18,7 @@ public final class HoloMediaClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        HoloMediaRenderer.register();
         PayloadTypeRegistry.playS2C().register(DisplaySyncPayload.ID, DisplaySyncPayload.CODEC);
         ClientPlayNetworking.registerGlobalReceiver(DisplaySyncPayload.ID,
                 (payload, context) -> context.client().execute(() -> DisplayRegistry.applySnapshot(payload.json())));
