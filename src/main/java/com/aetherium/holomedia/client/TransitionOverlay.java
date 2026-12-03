@@ -15,8 +15,6 @@ import net.minecraft.text.Text;
  */
 public final class TransitionOverlay {
     private static final long DURATION_MS = 2600L;
-    private static String lastWorld;
-    private static double lastX, lastY, lastZ;
     private static long startedAt;
     private static boolean active;
     private static String message = "ATRAVESANDO EL VELO";
@@ -27,25 +25,9 @@ public final class TransitionOverlay {
         HudRenderCallback.EVENT.register(TransitionOverlay::render);
     }
 
+    /** Travel events are server-authoritative; no client-side heuristic may overwrite their caption. */
     public static void tick(MinecraftClient client) {
-        if (client.player == null || client.world == null) return;
-
-        String world = client.world.getRegistryKey().getValue().toString();
-        double x = client.player.getX(), y = client.player.getY(), z = client.player.getZ();
-
-        if (lastWorld != null && !lastWorld.equals(world)) {
-            begin("ABRIENDO CAMINO A OTRO MUNDO");
-        } else if (lastWorld != null) {
-            double dx = x - lastX, dy = y - lastY, dz = z - lastZ;
-            if (dx * dx + dy * dy + dz * dz > 24.0 * 24.0) {
-                begin("TRASPASANDO EL PORTAL");
-            }
-        }
-
-        lastWorld = world;
-        lastX = x;
-        lastY = y;
-        lastZ = z;
+        // Reserved for future progress updates from the server.
     }
 
     public static void begin() {
