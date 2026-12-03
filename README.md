@@ -14,9 +14,11 @@ Optional Fabric client companion for Paper 1.21.4 servers.
 
 ## Sakura Eternal soundtrack
 
-The title-screen soundtrack is loaded from the AETHERIUM-MUSIC-ASSETS GitHub repository. MP3 decoding is bundled in the client mod; no separate player is required. Download and decoding run on a daemon thread so the Minecraft render thread is not blocked. The audio pauses when leaving the title screen and resumes when returning. Press **K** to enable or disable it. Java Sound audio-device support is required.
+The title-screen soundtrack is loaded from the AETHERIUM-MUSIC-ASSETS GitHub repository. The project owner has confirmed that permission to distribute this recording has been obtained from its author for use in AETHERIUM.
 
-**Distribution note:** the configured track is a third-party recording. Keep the asset repository private and do not distribute the track to players unless you have permission or a license covering that use. Replace the track URL in `SakuraMusicController.java` with an authorized recording before public release.
+MP3 decoding is bundled in the client mod; no separate player is required. Download and decoding run on a daemon thread so the Minecraft render thread is not blocked. The audio pauses when leaving the title screen and resumes when returning. Press **K** to enable or disable it. Java Sound audio-device support is required.
+
+Keep the author's permission and any supplied attribution details with the project's asset records. If the author specifies a credit line, include that exact wording in the public AETHERIUM credits.
 
 ## In-world MP4 panels
 
