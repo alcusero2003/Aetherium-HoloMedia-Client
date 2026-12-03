@@ -46,6 +46,8 @@ public final class HoloMediaClient implements ClientModInitializer {
                 (payload, context) -> context.client().execute(() -> MediaTransferClient.accept(payload)));
         ClientPlayNetworking.registerGlobalReceiver(DisplaySyncPayload.ID,
                 (payload, context) -> context.client().execute(() -> DisplayRegistry.applySnapshot(payload.json())));
+        ClientPlayNetworking.registerGlobalReceiver(TransitionPayload.ID,
+                (payload, context) -> context.client().execute(() -> TransitionOverlay.begin(payload.message())));
 
         openMediaKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.aetherium_holomedia.open_link", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_O,
