@@ -25,32 +25,35 @@ public final class DisplayRegistry {
     public static void applySnapshot(String json) {
         try {
             JsonArray array = JsonParser.parseString(json).getAsJsonArray();
-            Map<String, Display> previousSnapshot = new ConcurrentHashMap<>(DISPLAYS);
-            DISPLAYS.clear();
+            Map<String, Display> previous = new ConcurrentHashMap<>(DISPLAYS);
             Map<String, Display> next = new ConcurrentHashMap<>();
             for (JsonElement element : array) {
                 JsonObject o = element.getAsJsonObject();
                 String id = o.get("id").getAsString();
                 String type = o.get("type").getAsString();
                 String source = o.get("source").getAsString();
-                Display previous = previousSnapshot.get(id);
-                Display display = new Display(id, o.get("world").getAsString(),
+                Display old = previous.get(id);
+                next.put(id, new Display(id, o.get("world").getAsString(),
                         o.get("x").getAsDouble(), o.get("y").getAsDouble(), o.get("z").getAsDouble(),
-                        type, source, previous != null && previous.source().equals(source) ? previous.cachedImage() : null);
-                next.put(id, display);
-                if ("image".equals(type) && display.cachedImage() == null && !source.isBlank()) {
+                        type, source, old != null && old.source().equals(source) ? old.cachedImage() : null));
+            }
+
+            // Publish the complete snapshot before starting asynchronous callbacks.
+            DISPLAYS.clear();
+            DISPLAYS.putAll(next);
+            for (Display display : next.values()) {
+                if ("image".equals(display.type()) && display.cachedImage() == null && !display.source().isBlank()) {
                     MediaCache cache = HoloMediaClient.MEDIA_CACHE;
-                    cache.fetchImage(source).whenComplete((path, error) -> {
+                    cache.fetchImage(display.source()).whenComplete((path, error) -> {
                         if (error != null) {
-                            HoloMediaClient.LOGGER.warn("Could not cache HoloMedia image '{}': {}", id, error.getMessage());
+                            HoloMediaClient.LOGGER.warn("Could not cache HoloMedia image '{}': {}", display.id(), error.getMessage());
                             return;
                         }
-                        DISPLAYS.computeIfPresent(id, (key, current) ->
-                                current.source().equals(source) ? current.withCachedImage(path) : current);
+                        DISPLAYS.computeIfPresent(display.id(), (key, current) ->
+                                current.source().equals(display.source()) ? current.withCachedImage(path) : current);
                     });
                 }
             }
-            DISPLAYS.putAll(next);
             HoloMediaClient.LOGGER.info("Received {} HoloMedia display definitions.", DISPLAYS.size());
         } catch (RuntimeException ex) {
             HoloMediaClient.LOGGER.warn("Rejected invalid HoloMedia display snapshot.", ex);
