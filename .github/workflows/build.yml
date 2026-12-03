@@ -21,13 +21,15 @@ jobs:
           gradle-version: '8.12'
       - name: Build client mod
         run: gradle clean build
-      - name: Publish JAR as a GitHub Release
+      - name: Publish runtime JAR as a GitHub Release
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="build-${GITHUB_SHA:0:7}"
-          gh release create "$TAG" build/libs/*.jar \
+          JAR="$(find build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' | head -n 1)"
+          test -n "$JAR"
+          gh release create "$TAG" "$JAR" \
             --target "$GITHUB_SHA" \
             --title "Aetherium HoloMedia Client ${GITHUB_SHA:0:7}" \
             --notes "Automated Java 21 / Fabric client build. Commit: $GITHUB_SHA"
