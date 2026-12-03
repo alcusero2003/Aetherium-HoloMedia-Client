@@ -7,6 +7,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.Map;
+import java.util.HashMap;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -30,6 +33,7 @@ public final class WorldAudioController {
         return thread;
     });
     private static final Map<String, Target> TARGETS = new ConcurrentHashMap<>();
+    private static final Map<String, Target> DISC_TARGETS = new ConcurrentHashMap<>();
     private static final Map<String, Playback> PLAYBACKS = new ConcurrentHashMap<>();
 
     private record Target(String assetId, String world, double x, double y, double z, long elapsedMs, long receivedNanos) {}
@@ -57,8 +61,42 @@ public final class WorldAudioController {
         }
     }
 
+    public static void applyEvent(String json) {
+        try {
+            JsonObject event = JsonParser.parseString(json).getAsJsonObject();
+            String action = event.get("action").getAsString();
+            String eventId = event.get("eventId").getAsString();
+            if (!eventId.matches("[A-Za-z0-9_-]{1,64}")) return;
+            if ("stop".equals(action)) {
+                DISC_TARGETS.remove(eventId);
+                stop(eventId);
+                return;
+            }
+            if (!"start".equals(action)) return;
+            String assetId = event.get("assetId").getAsString();
+            String world = event.get("world").getAsString();
+            if (!assetId.matches("[A-Za-z0-9_-]{1,40}") || world.length() > 128) return;
+            long startedAt = event.get("startedAt").getAsLong();
+            long elapsed = Math.max(0L, System.currentTimeMillis() - startedAt);
+            Target target = new Target(assetId, world, event.get("x").getAsDouble(),
+                    event.get("y").getAsDouble(), event.get("z").getAsDouble(), elapsed, System.nanoTime());
+            DISC_TARGETS.put(eventId, target);
+            if (!PLAYBACKS.containsKey(eventId)) {
+                com.aetherium.holomedia.client.network.MediaTransferClient.request(assetId);
+            }
+        } catch (RuntimeException ex) {
+            LOGGER.warn("Rejected invalid HoloMedia audio event: {}", ex.getMessage());
+        }
+    }
+
+    private static Map<String, Target> allTargets() {
+        Map<String, Target> all = new HashMap<>(TARGETS);
+        all.putAll(DISC_TARGETS);
+        return all;
+    }
+
     public static void assetReady(String assetId, Path file) {
-        for (Map.Entry<String, Target> entry : TARGETS.entrySet()) {
+        for (Map.Entry<String, Target> entry : allTargets().entrySet()) {
             if (entry.getValue().assetId().equals(assetId) && !PLAYBACKS.containsKey(entry.getKey())) {
                 String displayId = entry.getKey();
                 DECODER.execute(() -> load(displayId, assetId, file));
@@ -95,7 +133,7 @@ public final class WorldAudioController {
                 }
                 clip = (Clip) AudioSystem.getLine(info);
                 clip.open(pcm, bytes, 0, bytes.length);
-                Target target = TARGETS.get(displayId);
+                Target target = TARGETS.getOrDefault(displayId, DISC_TARGETS.get(displayId));
                 if (target != null && clip.getMicrosecondLength() > 0) {
                     long elapsed = target.elapsedMs() + Math.max(0L, (System.nanoTime() - target.receivedNanos()) / 1_000_000L);
                     clip.setMicrosecondPosition((elapsed * 1000L) % clip.getMicrosecondLength());
@@ -116,7 +154,7 @@ public final class WorldAudioController {
             return;
         }
         for (Map.Entry<String, Playback> entry : PLAYBACKS.entrySet()) {
-            Target target = TARGETS.get(entry.getKey());
+            Target target = TARGETS.getOrDefault(entry.getKey(), DISC_TARGETS.get(entry.getKey()));
             Clip clip = entry.getValue().clip();
             if (target == null) { stop(entry.getKey()); continue; }
             if (!client.world.getRegistryKey().getValue().toString().equals(target.world())) {
@@ -155,6 +193,7 @@ public final class WorldAudioController {
     public static void close() {
         PLAYBACKS.keySet().forEach(WorldAudioController::stop);
         TARGETS.clear();
+        DISC_TARGETS.clear();
         DECODER.shutdownNow();
     }
 }
