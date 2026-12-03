@@ -1,0 +1,91 @@
+package com.aetherium.holomedia.client.display;
+
+import com.aetherium.holomedia.client.HoloMediaClient;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.LightmapTextureManager;
+import net.minecraft.client.render.OverlayTexture;
+import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.texture.NativeImage;
+import net.minecraft.client.texture.NativeImageBackedTexture;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.util.Identifier;
+import org.joml.Matrix4f;
+
+/** Renders cached image displays as camera-facing, world-space hologram panels. */
+public final class HoloMediaRenderer {
+    private record Texture(Path file, Identifier id, int width, int height) {}
+    private static final Map<String, Texture> TEXTURES = new ConcurrentHashMap<>();
+    private static final double MAX_RENDER_DISTANCE_SQUARED = 96.0 * 96.0;
+
+    private HoloMediaRenderer() {}
+
+    public static void register() {
+        WorldRenderEvents.AFTER_ENTITIES.register(HoloMediaRenderer::render);
+    }
+
+    private static void render(WorldRenderContext context) {
+        if (context.world() == null || context.consumers() == null || context.matrixStack() == null) return;
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player == null) return;
+        String worldKey = context.world().getRegistryKey().getValue().toString();
+        double cx = context.camera().getPos().x;
+        double cy = context.camera().getPos().y;
+        double cz = context.camera().getPos().z;
+
+        for (DisplayRegistry.Display display : DisplayRegistry.snapshot().values()) {
+            if (!"image".equals(display.type()) || display.cachedImage() == null || !display.world().equals(worldKey)) continue;
+            double dx = display.x() - cx, dy = display.y() - cy, dz = display.z() - cz;
+            if (dx * dx + dy * dy + dz * dz > MAX_RENDER_DISTANCE_SQUARED) continue;
+            try {
+                Texture texture = getTexture(client, display.id(), display.cachedImage());
+                if (texture == null) continue;
+                float aspect = (float) texture.width() / (float) texture.height();
+                float height = 1.5f;
+                float width = Math.max(0.25f, Math.min(4.0f, height * aspect));
+                MatrixStack matrices = context.matrixStack();
+                matrices.push();
+                matrices.translate(dx, dy, dz);
+                matrices.multiply(context.camera().getRotation());
+                Matrix4f matrix = matrices.peek().getPositionMatrix();
+                VertexConsumer vertices = context.consumers().getBuffer(RenderLayer.getEntityTranslucent(texture.id()));
+                vertex(vertices, matrix, -width / 2, 0, 0, 0, 1);
+                vertex(vertices, matrix, width / 2, 0, 0, 1, 1);
+                vertex(vertices, matrix, width / 2, height, 0, 1, 0);
+                vertex(vertices, matrix, -width / 2, height, 0, 0, 0);
+                matrices.pop();
+            } catch (Exception ex) {
+                HoloMediaClient.LOGGER.warn("Could not render HoloMedia display '{}': {}", display.id(), ex.getMessage());
+            }
+        }
+    }
+
+    private static void vertex(VertexConsumer out, Matrix4f matrix, float x, float y, float z, float u, float v) {
+        out.vertex(matrix, x, y, z).color(255, 255, 255, 255).texture(u, v)
+                .overlay(OverlayTexture.DEFAULT_UV).light(LightmapTextureManager.MAX_LIGHT_COORDINATE)
+                .normal(0, 0, 1);
+    }
+
+    private static Texture getTexture(MinecraftClient client, String id, Path file) throws IOException {
+        Texture existing = TEXTURES.get(id);
+        if (existing != null && existing.file().equals(file)) return existing;
+        if (!Files.isRegularFile(file)) return null;
+        NativeImage image = NativeImage.read(Files.newInputStream(file));
+        NativeImageBackedTexture backed = new NativeImageBackedTexture(image);
+        Identifier textureId = client.getTextureManager().registerDynamicTexture("aetherium_holomedia_" + safeId(id), backed);
+        Texture created = new Texture(file, textureId, image.getWidth(), image.getHeight());
+        TEXTURES.put(id, created);
+        return created;
+    }
+
+    private static String safeId(String value) {
+        return value.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_./-]", "_");
+    }
+}
