@@ -9,6 +9,7 @@ import com.aetherium.holomedia.client.network.MediaChunkPayload;
 import com.aetherium.holomedia.client.network.MediaRequestPayload;
 import com.aetherium.holomedia.client.network.MediaTransferClient;
 import com.aetherium.holomedia.client.network.TransitionPayload;
+import java.net.URI;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -18,6 +19,7 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
+import net.minecraft.util.Util;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,9 +27,12 @@ import org.slf4j.LoggerFactory;
 public final class HoloMediaClient implements ClientModInitializer {
     public static final String MOD_ID = "aetherium_holomedia_client";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+    private static final String SAKURA_SOUNDTRACK_URL =
+            "https://www.youtube.com/watch?v=5nW_DbZvTxQ&list=RD-uB-JA5tn2M&index=3";
     public static final MediaCache MEDIA_CACHE = new MediaCache();
     public static final VideoCache VIDEO_CACHE = new VideoCache();
     private static KeyBinding openMediaKey;
+    private static KeyBinding openSakuraSoundtrackKey;
 
     @Override
     public void onInitializeClient() {
@@ -45,10 +50,23 @@ public final class HoloMediaClient implements ClientModInitializer {
         openMediaKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.aetherium_holomedia.open_link", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_O,
                 "category.aetherium_holomedia"));
+        openSakuraSoundtrackKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.aetherium_holomedia.open_sakura_soundtrack", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_K,
+                "category.aetherium_holomedia"));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             TransitionOverlay.tick(client);
             while (openMediaKey.wasPressed()) {
                 if (client.player != null) MediaLinkOpener.openLookedAt(client);
+            }
+            while (openSakuraSoundtrackKey.wasPressed()) {
+                try {
+                    Util.getOperatingSystem().open(URI.create(SAKURA_SOUNDTRACK_URL));
+                    if (client.player != null) client.player.sendMessage(
+                            Text.literal("§d[AETHERIUM] Abriendo la música de Sakura Eternal en YouTube."), false);
+                } catch (Exception ex) {
+                    if (client.player != null) client.player.sendMessage(
+                            Text.literal("§c[AETHERIUM] No se pudo abrir el enlace musical."), false);
+                }
             }
         });
 
@@ -58,6 +76,6 @@ public final class HoloMediaClient implements ClientModInitializer {
             MEDIA_CACHE.close();
             VIDEO_CACHE.close();
         });
-        LOGGER.info("Aetherium HoloMedia Client initialized. GIF renderer, media fallback and AETHERIUM transition bar ready.");
+        LOGGER.info("Aetherium HoloMedia Client initialized. Sakura Eternal soundtrack shortcut ready.");
     }
 }
