@@ -21,6 +21,14 @@ jobs:
           gradle-version: '8.12'
       - name: Build client mod
         run: gradle clean build
+      - name: Upload test JAR for pull request validation
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aetherium-HoloMedia-Client-${{ github.sha }}
+          path: build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 1
       - name: Publish runtime JAR as a GitHub Release
         if: github.event_name != 'pull_request'
         env:
