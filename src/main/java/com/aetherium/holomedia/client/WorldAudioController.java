@@ -51,7 +51,7 @@ public final class WorldAudioController {
         TARGETS.clear();
         TARGETS.putAll(next);
         for (Target target : next.values()) {
-            if (!PLAYBACKS.containsKey(target.assetId())) {
+            if (PLAYBACKS.values().stream().noneMatch(p -> p.assetId().equals(target.assetId()))) {
                 com.aetherium.holomedia.client.network.MediaTransferClient.request(target.assetId());
             }
         }
