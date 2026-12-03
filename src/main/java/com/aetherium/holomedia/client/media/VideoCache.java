@@ -99,8 +99,10 @@ public final class VideoCache implements AutoCloseable {
                 throw new java.util.concurrent.CompletionException(ex);
             }
         }, downloads).thenApply(downloaded -> {
+            java.util.concurrent.atomic.AtomicReference<VideoPlayback> self = new java.util.concurrent.atomic.AtomicReference<>();
             VideoPlayback playback = new VideoPlayback(displayId, downloaded.source(),
-                    cacheDir.resolve(downloaded.key() + "-live-frame.png"), () -> active.remove(displayId));
+                    cacheDir.resolve(downloaded.key() + "-live-frame.png"), () -> active.remove(displayId, self.get()));
+            self.set(playback);
             VideoPlayback old = active.put(displayId, playback);
             if (old != null) old.close();
             playback.start();
