@@ -85,7 +85,8 @@ public final class HoloMediaRenderer {
         int width = image.getWidth();
         int height = image.getHeight();
         NativeImageBackedTexture backed = new NativeImageBackedTexture(image);
-        Identifier textureId = client.getTextureManager().registerDynamicTexture("aetherium_holomedia_" + safeId(id), backed);
+        Identifier textureId = Identifier.of("aetherium", "holomedia/" + safeId(id));
+        client.getTextureManager().registerTexture(textureId, backed);
         Texture created = new Texture(file, textureId, width, height);
         TEXTURES.put(id, created);
         return created;
