@@ -2,6 +2,7 @@ package com.aetherium.holomedia.client.display;
 
 import com.aetherium.holomedia.client.HoloMediaClient;
 import com.aetherium.holomedia.client.media.MediaCache.Frame;
+import com.aetherium.holomedia.client.media.VideoCache.VideoPlayback;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -22,10 +23,10 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.RotationAxis;
 import org.joml.Matrix4f;
 
-/** Renders static and animated image media as world-space hologram panels. */
+/** Renders static images, animated GIFs and live-decoded MP4 frames as world-space panels. */
 public final class HoloMediaRenderer {
-    private record Texture(Path file, Identifier id, int width, int height) {}
-    private static final Map<Path, Texture> TEXTURES = new ConcurrentHashMap<>();
+    private record Texture(Path file, Identifier id, int width, int height, long sequence) {}
+    private static final Map<String, Texture> TEXTURES = new ConcurrentHashMap<>();
     private static final Map<String, Long> ANIMATION_START = new ConcurrentHashMap<>();
     private static final double MAX_RENDER_DISTANCE_SQUARED = 96.0 * 96.0;
 
@@ -45,13 +46,27 @@ public final class HoloMediaRenderer {
         double cz = context.camera().getPos().z;
 
         for (DisplayRegistry.Display display : DisplayRegistry.snapshot().values()) {
-            if (!"image".equals(display.type()) || display.cachedMedia() == null || !display.world().equals(worldKey)) continue;
+            if (!display.world().equals(worldKey)) continue;
+            if (!"image".equals(display.type()) && !"video".equals(display.type())) continue;
             double dx = display.x() - cx, dy = display.y() - cy, dz = display.z() - cz;
             if (dx * dx + dy * dy + dz * dz > MAX_RENDER_DISTANCE_SQUARED) continue;
             try {
-                long started = ANIMATION_START.computeIfAbsent(display.id(), ignored -> System.currentTimeMillis());
-                Frame frame = display.cachedMedia().frameAt(System.currentTimeMillis() - started);
-                Texture texture = getTexture(client, display.id(), frame.file());
+                Path frameFile;
+                long sequence;
+                if ("image".equals(display.type())) {
+                    if (display.cachedMedia() == null) continue;
+                    long started = ANIMATION_START.computeIfAbsent(display.id(), ignored -> System.currentTimeMillis());
+                    Frame frame = display.cachedMedia().frameAt(System.currentTimeMillis() - started);
+                    frameFile = frame.file();
+                    sequence = frameFile.toString().hashCode();
+                } else {
+                    VideoPlayback video = display.cachedVideo();
+                    if (video == null || video.currentFrame() == null) continue;
+                    frameFile = video.currentFrame();
+                    sequence = video.frameSequence();
+                }
+
+                Texture texture = getTexture(client, display.id(), frameFile, sequence);
                 if (texture == null) continue;
                 float height = (float) Math.max(0.25, Math.min(16.0, display.height()));
                 float width = (float) Math.max(0.25, Math.min(16.0, display.width()));
@@ -83,9 +98,9 @@ public final class HoloMediaRenderer {
                 .normal(0, 0, 1);
     }
 
-    private static Texture getTexture(MinecraftClient client, String id, Path file) throws IOException {
-        Texture existing = TEXTURES.get(file);
-        if (existing != null) return existing;
+    private static Texture getTexture(MinecraftClient client, String id, Path file, long sequence) throws IOException {
+        Texture existing = TEXTURES.get(id);
+        if (existing != null && existing.file().equals(file) && existing.sequence() == sequence) return existing;
         if (!Files.isRegularFile(file)) return null;
         NativeImage image;
         try (InputStream input = Files.newInputStream(file)) {
@@ -93,11 +108,12 @@ public final class HoloMediaRenderer {
         }
         int width = image.getWidth();
         int height = image.getHeight();
+        Identifier textureId = Identifier.of("aetherium", "holomedia/" + safeId(id));
+        if (existing != null) client.getTextureManager().destroyTexture(existing.id());
         NativeImageBackedTexture backed = new NativeImageBackedTexture(image);
-        Identifier textureId = Identifier.of("aetherium", "holomedia/" + safeId(id) + "_" + Integer.toHexString(file.toString().hashCode()));
         client.getTextureManager().registerTexture(textureId, backed);
-        Texture created = new Texture(file, textureId, width, height);
-        TEXTURES.put(file, created);
+        Texture created = new Texture(file, textureId, width, height, sequence);
+        TEXTURES.put(id, created);
         return created;
     }
 
