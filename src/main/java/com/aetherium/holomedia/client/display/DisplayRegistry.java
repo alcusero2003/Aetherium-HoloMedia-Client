@@ -3,6 +3,7 @@ package com.aetherium.holomedia.client.display;
 import com.aetherium.holomedia.client.HoloMediaClient;
 import com.aetherium.holomedia.client.media.MediaCache;
 import com.aetherium.holomedia.client.media.MediaCache.MediaAsset;
+import com.aetherium.holomedia.client.media.VideoCache.VideoPlayback;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -14,9 +15,15 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class DisplayRegistry {
     public record Display(String id, String world, double x, double y, double z,
                           String type, String source, double width, double height, double yOffset,
-                          double yaw, double pitch, boolean billboard, MediaAsset cachedMedia) {
+                          double yaw, double pitch, boolean billboard, MediaAsset cachedMedia,
+                          VideoPlayback cachedVideo) {
         public Display withCachedMedia(MediaAsset media) {
-            return new Display(id, world, x, y, z, type, source, width, height, yOffset, yaw, pitch, billboard, media);
+            return new Display(id, world, x, y, z, type, source, width, height, yOffset, yaw, pitch,
+                    billboard, media, cachedVideo);
+        }
+        public Display withCachedVideo(VideoPlayback video) {
+            return new Display(id, world, x, y, z, type, source, width, height, yOffset, yaw, pitch,
+                    billboard, cachedMedia, video);
         }
     }
 
@@ -34,6 +41,7 @@ public final class DisplayRegistry {
                 String type = o.get("type").getAsString();
                 String source = o.get("source").getAsString();
                 Display old = previous.get(id);
+                boolean unchanged = old != null && old.source().equals(source) && old.type().equals(type);
                 next.put(id, new Display(id, o.get("world").getAsString(),
                         o.get("x").getAsDouble(), o.get("y").getAsDouble(), o.get("z").getAsDouble(),
                         type, source, o.has("width") ? o.get("width").getAsDouble() : 3.0,
@@ -42,7 +50,16 @@ public final class DisplayRegistry {
                         o.has("yaw") ? o.get("yaw").getAsDouble() : 0.0,
                         o.has("pitch") ? o.get("pitch").getAsDouble() : 0.0,
                         !o.has("billboard") || o.get("billboard").getAsBoolean(),
-                        old != null && old.source().equals(source) ? old.cachedMedia() : null));
+                        unchanged ? old.cachedMedia() : null,
+                        unchanged ? old.cachedVideo() : null));
+            }
+
+            for (Display old : previous.values()) {
+                Display replacement = next.get(old.id());
+                if (old.cachedVideo() != null && (replacement == null
+                        || !replacement.source().equals(old.source()) || !replacement.type().equals(old.type()))) {
+                    old.cachedVideo().close();
+                }
             }
 
             DISPLAYS.clear();
@@ -55,7 +72,19 @@ public final class DisplayRegistry {
                             return;
                         }
                         DISPLAYS.computeIfPresent(display.id(), (key, current) ->
-                                current.source().equals(display.source()) ? current.withCachedMedia(media) : current);
+                                current.source().equals(display.source()) && "image".equals(current.type())
+                                        ? current.withCachedMedia(media) : current);
+                    });
+                } else if ("video".equals(display.type()) && display.cachedVideo() == null && !display.source().isBlank()) {
+                    HoloMediaClient.VIDEO_CACHE.fetchVideo(display.id(), display.source()).whenComplete((video, error) -> {
+                        if (error != null) {
+                            HoloMediaClient.LOGGER.warn("Could not start HoloMedia video '{}': {}", display.id(), error.getMessage());
+                            return;
+                        }
+                        boolean attached = DISPLAYS.computeIfPresent(display.id(), (key, current) ->
+                                current.source().equals(display.source()) && "video".equals(current.type())
+                                        ? current.withCachedVideo(video) : current) != null;
+                        if (!attached) video.close();
                     });
                 }
             }
@@ -66,5 +95,10 @@ public final class DisplayRegistry {
     }
 
     public static Map<String, Display> snapshot() { return Map.copyOf(DISPLAYS); }
-    public static void clear() { DISPLAYS.clear(); }
+    public static void clear() {
+        DISPLAYS.values().forEach(display -> {
+            if (display.cachedVideo() != null) display.cachedVideo().close();
+        });
+        DISPLAYS.clear();
+    }
 }
