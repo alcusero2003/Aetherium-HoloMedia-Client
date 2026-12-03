@@ -55,6 +55,7 @@ public final class HoloMediaClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             TransitionOverlay.tick(client);
             SakuraMusicController.tick(client.currentScreen instanceof net.minecraft.client.gui.screen.TitleScreen);
+            WorldAudioController.tick(client);
             while (openMediaKey.wasPressed()) {
                 if (client.player != null) MediaLinkOpener.openLookedAt(client);
             }
@@ -72,6 +73,7 @@ public final class HoloMediaClient implements ClientModInitializer {
             DisplayRegistry.clear();
             MediaTransferClient.clear();
             SakuraMusicController.close();
+            WorldAudioController.close();
             MEDIA_CACHE.close();
             VIDEO_CACHE.close();
         });
