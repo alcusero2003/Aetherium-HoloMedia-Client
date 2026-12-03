@@ -36,6 +36,7 @@ public final class WorldAudioController {
     private static final Map<String, Target> DISC_TARGETS = new ConcurrentHashMap<>();
     private static final Map<String, Playback> PLAYBACKS = new ConcurrentHashMap<>();
     private static final Map<String, Path> CACHED_FILES = new ConcurrentHashMap<>();
+    private static final java.util.Set<String> LOADING = ConcurrentHashMap.newKeySet();
 
     private record Target(String assetId, String world, double x, double y, double z, long elapsedMs, long receivedNanos) {}
     private record Playback(String assetId, Clip clip) {}
@@ -55,10 +56,13 @@ public final class WorldAudioController {
         for (String id : TARGETS.keySet()) if (!next.containsKey(id)) stop(id);
         TARGETS.clear();
         TARGETS.putAll(next);
-        for (Target target : next.values()) {
-            if (PLAYBACKS.values().stream().noneMatch(p -> p.assetId().equals(target.assetId()))) {
-                com.aetherium.holomedia.client.network.MediaTransferClient.request(target.assetId());
-            }
+        for (Map.Entry<String, Target> entry : next.entrySet()) {
+            String displayId = entry.getKey();
+            Target target = entry.getValue();
+            if (PLAYBACKS.containsKey(displayId) || LOADING.contains(displayId)) continue;
+            Path cached = CACHED_FILES.get(target.assetId());
+            if (cached != null && Files.isRegularFile(cached)) queueLoad(displayId, target.assetId(), cached);
+            else com.aetherium.holomedia.client.network.MediaTransferClient.request(target.assetId());
         }
     }
 
@@ -84,11 +88,8 @@ public final class WorldAudioController {
             DISC_TARGETS.put(eventId, target);
             if (!PLAYBACKS.containsKey(eventId)) {
                 Path cached = CACHED_FILES.get(assetId);
-                if (cached != null && Files.isRegularFile(cached)) {
-                    DECODER.execute(() -> load(eventId, assetId, cached));
-                } else {
-                    com.aetherium.holomedia.client.network.MediaTransferClient.request(assetId);
-                }
+                if (cached != null && Files.isRegularFile(cached)) queueLoad(eventId, assetId, cached);
+                else com.aetherium.holomedia.client.network.MediaTransferClient.request(assetId);
             }
         } catch (RuntimeException ex) {
             LOGGER.warn("Rejected invalid HoloMedia audio event: {}", ex.getMessage());
@@ -104,10 +105,13 @@ public final class WorldAudioController {
     public static void assetReady(String assetId, Path file) {
         CACHED_FILES.put(assetId, file);
         for (Map.Entry<String, Target> entry : allTargets().entrySet()) {
-            if (entry.getValue().assetId().equals(assetId) && !PLAYBACKS.containsKey(entry.getKey())) {
-                String displayId = entry.getKey();
-                DECODER.execute(() -> load(displayId, assetId, file));
-            }
+            if (entry.getValue().assetId().equals(assetId)) queueLoad(entry.getKey(), assetId, file);
+        }
+    }
+
+    private static void queueLoad(String displayId, String assetId, Path file) {
+        if (!PLAYBACKS.containsKey(displayId) && LOADING.add(displayId)) {
+            DECODER.execute(() -> load(displayId, assetId, file));
         }
     }
 
@@ -152,6 +156,8 @@ public final class WorldAudioController {
         } catch (Exception ex) {
             if (clip != null) clip.close();
             LOGGER.warn("Could not load HoloMedia audio '{}' for '{}': {}", assetId, displayId, ex.getMessage());
+        } finally {
+            LOADING.remove(displayId);
         }
     }
 
@@ -202,6 +208,7 @@ public final class WorldAudioController {
         TARGETS.clear();
         DISC_TARGETS.clear();
         CACHED_FILES.clear();
+        LOADING.clear();
         DECODER.shutdownNow();
     }
 }
