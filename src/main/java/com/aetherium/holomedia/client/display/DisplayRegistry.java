@@ -83,6 +83,7 @@ public final class DisplayRegistry {
                                         ? current.withCachedMedia(media) : current);
                     });
                 } else if ("video".equals(display.type()) && display.cachedVideo() == null && !display.source().isBlank()) {
+                    if (!isDirectMp4(display.source())) continue;
                     String serverAsset = serverAssetId(display.source());
                     if (serverAsset != null) {
                         MediaTransferClient.request(serverAsset);
@@ -106,6 +107,13 @@ public final class DisplayRegistry {
         }
     }
 
+
+    private static boolean isDirectMp4(String source) {
+        try {
+            String path = java.net.URI.create(source).getPath();
+            return path != null && path.toLowerCase(java.util.Locale.ROOT).endsWith(".mp4");
+        } catch (IllegalArgumentException ex) { return false; }
+    }
 
     private static String serverAssetId(String source) {
         if (source == null || !source.startsWith("aetherium://asset/")) return null;
