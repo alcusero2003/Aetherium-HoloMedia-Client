@@ -1,6 +1,7 @@
 package com.aetherium.holomedia.client.display;
 
 import com.aetherium.holomedia.client.HoloMediaClient;
+import com.aetherium.holomedia.client.WorldAudioController;
 import com.aetherium.holomedia.client.media.MediaCache;
 import com.aetherium.holomedia.client.media.MediaCache.MediaAsset;
 import com.aetherium.holomedia.client.media.VideoCache.VideoPlayback;
