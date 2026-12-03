@@ -10,6 +10,13 @@ Optional Fabric client companion for Paper 1.21.4 servers.
 - Server-synchronized size, position, height offset and orientation.
 - Bounded asynchronous media downloads, image/video dimensions, GIF frame count and private-network rejection.
 - External-player fallback for YouTube and audio links.
+- Sakura Eternal title-screen soundtrack: downloads the configured MP3 asynchronously, decodes it locally, loops on the title screen, pauses outside the title screen, and can be toggled with **K**.
+
+## Sakura Eternal soundtrack
+
+The title-screen soundtrack is loaded from the AETHERIUM-MUSIC-ASSETS GitHub repository. MP3 decoding is bundled in the client mod; no separate player is required. Download and decoding run on a daemon thread so the Minecraft render thread is not blocked. The audio pauses when leaving the title screen and resumes when returning. Press **K** to enable or disable it. Java Sound audio-device support is required.
+
+**Distribution note:** the configured track is a third-party recording. Keep the asset repository private and do not distribute the track to players unless you have permission or a license covering that use. Replace the track URL in `SakuraMusicController.java` with an authorized recording before public release.
 
 ## In-world MP4 panels
 
