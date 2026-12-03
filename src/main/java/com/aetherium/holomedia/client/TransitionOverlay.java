@@ -60,6 +60,12 @@ public final class TransitionOverlay {
 
         context.fill(0, 0, sw, sh, (Math.min(142, alpha / 2) << 24) | 0x080511);
 
+        // Build a layered imperial Japanese night scene behind the transition UI.
+        drawNightSky(context, sw, sh, elapsed, alpha);
+        drawDistantMountains(context, sw, sh, alpha);
+        drawImperialBuildings(context, sw, sh, elapsed, alpha);
+        drawMoonlitWater(context, sw, sh, elapsed, alpha);
+
         // Sakura petals move across the whole scene at different depths.
         drawPetals(context, sw, sh, elapsed, alpha);
         drawLantern(context, Math.max(24, sw / 9), Math.max(34, sh / 5), elapsed, alpha);
@@ -104,6 +110,125 @@ public final class TransitionOverlay {
                 barRight - client.textRenderer.getWidth("TRANSICIÓN"), top + 19, 0xFFE9C9A0);
         context.drawTextWithShadow(client.textRenderer, Text.literal("EL MUNDO TE ESPERA"),
                 textX, top + 89, 0xFFB8A9D0);
+    }
+
+
+    private static void drawNightSky(DrawContext context, int sw, int sh, long time, int alpha) {
+        int skyAlpha = Math.min(220, alpha);
+        int horizon = Math.max(1, sh * 3 / 4);
+        // Layered indigo-to-midnight sky bands.
+        for (int band = 0; band < 8; band++) {
+            int y1 = band * horizon / 8;
+            int y2 = (band + 1) * horizon / 8 + 1;
+            int shade = Math.max(0, 18 - band * 2);
+            int color = (skyAlpha << 24) | (0x080B1D + (shade << 16) + (shade << 8) + (shade * 2));
+            context.fill(0, y1, sw, y2, color);
+        }
+        // Moon halo and square-edged moon, deliberately pixel-art to match Minecraft.
+        int mx = sw * 3 / 4;
+        int my = Math.max(34, sh / 5);
+        context.fill(mx - 34, my - 34, mx + 35, my + 35, (Math.min(70, skyAlpha / 3) << 24) | 0xA9B7E8);
+        context.fill(mx - 25, my - 25, mx + 26, my + 26, (skyAlpha << 24) | 0xD7DDF2);
+        context.fill(mx - 17, my - 21, mx + 20, my + 20, (skyAlpha << 24) | 0xF4EBD4);
+        context.fill(mx + 10, my - 18, mx + 24, my - 4, (skyAlpha << 24) | 0xC6CBE0);
+        // Stable star field with a gentle shimmer.
+        for (int i = 0; i < 48; i++) {
+            int x = Math.floorMod(i * 83 + 19, Math.max(1, sw));
+            int y = Math.floorMod(i * 37 + 11, Math.max(1, horizon - 12));
+            int twinkle = (int) (Math.sin(time / 260.0 + i * 1.7) * 28.0);
+            int a = Math.max(45, Math.min(220, skyAlpha - 35 + twinkle));
+            int size = i % 7 == 0 ? 3 : 1;
+            context.fill(x, y, x + size, y + size, (a << 24) | (i % 5 == 0 ? 0xF4DDA8 : 0xC8D6F5));
+        }
+    }
+
+    private static void drawDistantMountains(DrawContext context, int sw, int sh, int alpha) {
+        int y = sh * 3 / 5;
+        int a = Math.min(210, alpha);
+        int far = (a << 24) | 0x202541;
+        int near = (a << 24) | 0x151A31;
+        for (int i = 0; i < 7; i++) {
+            int peakX = i * (sw + 90) / 6 - 35;
+            int peakY = y - 24 - (i % 3) * 17;
+            int half = 78 + (i % 2) * 24;
+            for (int step = 0; step < 9; step++) {
+                int inset = step * half / 9;
+                int top = peakY + step * 8;
+                context.fill(peakX - half + inset, top, peakX + half - inset, top + 9,
+                        i % 2 == 0 ? far : near);
+            }
+        }
+        context.fill(0, y + 42, sw, sh, near);
+    }
+
+    private static void drawImperialBuildings(DrawContext context, int sw, int sh, long time, int alpha) {
+        int baseY = sh * 4 / 5;
+        int a = Math.min(232, alpha);
+        int shadow = (a << 24) | 0x111321;
+        int wood = (a << 24) | 0x38202B;
+        int roof = (a << 24) | 0x8D293B;
+        int gold = (a << 24) | 0xD0A452;
+        // Distant castle keep.
+        int cx = sw / 2;
+        context.fill(cx - 42, baseY - 56, cx + 42, baseY + 12, shadow);
+        context.fill(cx - 31, baseY - 78, cx + 31, baseY - 54, wood);
+        context.fill(cx - 48, baseY - 83, cx + 48, baseY - 76, roof);
+        context.fill(cx - 37, baseY - 91, cx + 37, baseY - 84, gold);
+        context.fill(cx - 25, baseY - 105, cx + 25, baseY - 91, shadow);
+        context.fill(cx - 31, baseY - 110, cx + 31, baseY - 104, roof);
+        context.fill(cx - 17, baseY - 119, cx + 17, baseY - 110, gold);
+        context.fill(cx - 4, baseY - 132, cx + 4, baseY - 118, gold);
+        // Two layered pagodas at the sides, with imperial roofs and lit windows.
+        drawPagoda(context, Math.max(54, sw / 7), baseY + 10, 1, a);
+        drawPagoda(context, Math.min(sw - 54, sw * 6 / 7), baseY + 4, 0, a);
+        // Torii gate silhouette near the lower-left skyline.
+        int tx = sw / 3;
+        context.fill(tx - 3, baseY - 39, tx + 3, baseY + 13, roof);
+        context.fill(tx + 31, baseY - 39, tx + 37, baseY + 13, roof);
+        context.fill(tx - 14, baseY - 48, tx + 49, baseY - 41, gold);
+        context.fill(tx - 8, baseY - 54, tx + 43, baseY - 48, roof);
+        // Warm windows pulse subtly in the night.
+        int glow = Math.max(110, Math.min(230, a - 15 + (int) (Math.sin(time / 170.0) * 18)));
+        context.fill(cx - 19, baseY - 70, cx - 10, baseY - 57, (glow << 24) | 0xF0B75D);
+        context.fill(cx + 10, baseY - 70, cx + 19, baseY - 57, (glow << 24) | 0xF0B75D);
+        context.fill(cx - 5, baseY - 34, cx + 5, baseY - 15, (glow << 24) | 0xF4C66E);
+    }
+
+    private static void drawPagoda(DrawContext context, int x, int baseY, int variant, int alpha) {
+        int body = (alpha << 24) | 0x211A27;
+        int red = (alpha << 24) | 0x8E2638;
+        int gold = (alpha << 24) | 0xC99D4D;
+        int height = variant == 0 ? 68 : 82;
+        context.fill(x - 18, baseY - height + 14, x + 18, baseY + 10, body);
+        for (int level = 0; level < 3; level++) {
+            int y = baseY - height + 12 + level * 22;
+            int half = 31 - level * 4;
+            context.fill(x - half, y, x + half, y + 5, red);
+            context.fill(x - half - 5, y + 5, x + half + 5, y + 9, gold);
+            context.fill(x - 3, y + 9, x + 3, y + 20, body);
+        }
+        context.fill(x - 3, baseY - height - 7, x + 3, baseY - height + 12, gold);
+        context.fill(x - 8, baseY - height + 8, x + 8, baseY - height + 13, red);
+        context.fill(x - 4, baseY - 18, x + 4, baseY - 4, (alpha << 24) | 0xE5AC55);
+    }
+
+    private static void drawMoonlitWater(DrawContext context, int sw, int sh, long time, int alpha) {
+        int y = sh * 5 / 6;
+        context.fill(0, y, sw, sh, (Math.min(205, alpha) << 24) | 0x111B35);
+        for (int i = 0; i < 22; i++) {
+            int width = 12 + (i % 5) * 9;
+            int x = Math.floorMod(i * 71 + (int) (time * (0.025 + (i % 3) * 0.01)), Math.max(1, sw));
+            int lineY = y + 3 + (i * 7) % Math.max(1, sh - y - 3);
+            int color = (Math.min(150, alpha / 2 + 25) << 24) | (i % 3 == 0 ? 0xC49A62 : 0x687BAA);
+            context.fill(x, lineY, Math.min(sw, x + width), lineY + 1, color);
+        }
+        int moonX = sw * 3 / 4;
+        for (int i = 0; i < 8; i++) {
+            int w = 24 - i * 2;
+            int yy = y + 5 + i * 4;
+            context.fill(moonX - w, yy, moonX + w, yy + 1,
+                    (Math.max(18, 80 - i * 7) << 24) | 0xD8CDAF);
+        }
     }
 
     private static void drawPetals(DrawContext context, int sw, int sh, long time, int alpha) {
