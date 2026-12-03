@@ -49,8 +49,8 @@ public final class HoloMediaRenderer {
                 Texture texture = getTexture(client, display.id(), display.cachedImage());
                 if (texture == null) continue;
                 float aspect = (float) texture.width() / (float) texture.height();
-                float height = 1.5f;
-                float width = Math.max(0.25f, Math.min(4.0f, height * aspect));
+                float height = (float) Math.max(0.25, Math.min(16.0, display.height()));
+                float width = (float) Math.max(0.25, Math.min(16.0, display.width()));
                 MatrixStack matrices = context.matrixStack();
                 matrices.push();
                 matrices.translate(dx, dy, dz);
