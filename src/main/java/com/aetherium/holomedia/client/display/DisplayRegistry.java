@@ -13,9 +13,9 @@ import java.util.concurrent.ConcurrentHashMap;
 /** Client-side snapshot of server-authoritative HoloMedia displays. */
 public final class DisplayRegistry {
     public record Display(String id, String world, double x, double y, double z,
-                          String type, String source, double width, double height, Path cachedImage) {
+                          String type, String source, double width, double height, double yOffset, double yaw, double pitch, boolean billboard, Path cachedImage) {
         public Display withCachedImage(Path path) {
-            return new Display(id, world, x, y, z, type, source, width, height, path);
+            return new Display(id, world, x, y, z, type, source, width, height, yOffset, yaw, pitch, billboard, path);
         }
     }
 
@@ -37,6 +37,10 @@ public final class DisplayRegistry {
                         o.get("x").getAsDouble(), o.get("y").getAsDouble(), o.get("z").getAsDouble(),
                         type, source, o.has("width") ? o.get("width").getAsDouble() : 3.0,
                         o.has("height") ? o.get("height").getAsDouble() : 2.0,
+                        o.has("yOffset") ? o.get("yOffset").getAsDouble() : 0.0,
+                        o.has("yaw") ? o.get("yaw").getAsDouble() : 0.0,
+                        o.has("pitch") ? o.get("pitch").getAsDouble() : 0.0,
+                        !o.has("billboard") || o.get("billboard").getAsBoolean(),
                         old != null && old.source().equals(source) ? old.cachedImage() : null));
             }
 
