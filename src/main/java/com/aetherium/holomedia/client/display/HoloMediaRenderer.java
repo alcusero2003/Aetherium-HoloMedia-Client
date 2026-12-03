@@ -18,6 +18,7 @@ import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.RotationAxis;
 import org.joml.Matrix4f;
 
 /** Renders cached PNG/JPEG image displays as camera-facing, world-space hologram panels. */
@@ -53,8 +54,13 @@ public final class HoloMediaRenderer {
                 float width = (float) Math.max(0.25, Math.min(16.0, display.width()));
                 MatrixStack matrices = context.matrixStack();
                 matrices.push();
-                matrices.translate(dx, dy, dz);
-                matrices.multiply(context.camera().getRotation());
+                matrices.translate(dx, dy + display.yOffset(), dz);
+                if (display.billboard()) {
+                    matrices.multiply(context.camera().getRotation());
+                } else {
+                    matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(display.yaw()));
+                    matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(display.pitch()));
+                }
                 Matrix4f matrix = matrices.peek().getPositionMatrix();
                 VertexConsumer vertices = context.consumers().getBuffer(RenderLayer.getEntityTranslucent(texture.id()));
                 vertex(vertices, matrix, -width / 2, 0, 0, 0, 1);
