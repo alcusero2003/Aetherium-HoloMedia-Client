@@ -24,13 +24,13 @@ import net.fabricmc.loader.api.FabricLoader;
 
 /**
  * Bounded asynchronous HTTPS image cache. Network I/O never runs on Minecraft's render thread.
- * Only raster image formats are accepted; video and YouTube playback use separate backends.
+ * PNG and JPEG are supported by the current static-panel renderer. GIF animation is a later phase.
  */
 public final class MediaCache implements AutoCloseable {
     public static final long MAX_BYTES = 12L * 1024 * 1024;
     public static final int MAX_DIMENSION = 4096;
     public static final long MAX_PIXELS = 12_000_000L;
-    private static final Set<String> IMAGE_TYPES = Set.of("image/png", "image/jpeg", "image/gif");
+    private static final Set<String> IMAGE_TYPES = Set.of("image/png", "image/jpeg");
     private final ExecutorService io = Executors.newFixedThreadPool(2, r -> {
         Thread t = new Thread(r, "Aetherium-HoloMedia-IO");
         t.setDaemon(true);
@@ -57,7 +57,7 @@ public final class MediaCache implements AutoCloseable {
 
                 HttpRequest request = HttpRequest.newBuilder(uri)
                         .timeout(Duration.ofSeconds(20))
-                        .header("Accept", "image/png,image/jpeg,image/gif,image/webp")
+                        .header("Accept", "image/png,image/jpeg")
                         .header("User-Agent", "Aetherium-HoloMedia-Client/0.1")
                         .GET().build();
                 HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
