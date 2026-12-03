@@ -127,6 +127,33 @@ public abstract class SakuraTitleScreenMixin {
         // Decorative rotating gear silhouettes in upper corners.
         drawGear(ctx, w - 52, h / 3, 15, t);
         drawGear(ctx, 52, h / 2, 10, -t);
+
+        // AETHERIUM identity plaque, kept in the upper-left safe area.
+        drawBrand(ctx, MinecraftClient.getInstance(), t);
+    }
+
+    private static void drawBrand(DrawContext ctx, MinecraftClient client, long t) {
+        int pulse = (int)(Math.sin(t / 520.0) * 24);
+        int gold = 0xFFD2A452;
+        int x = 22;
+        int y = 18;
+        ctx.fill(x, y, x + 174, y + 38, 0x8C090D1B);
+        ctx.fill(x, y, x + 174, y + 1, 0xD8D2A452);
+        ctx.fill(x, y + 37, x + 174, y + 38, 0xA8D2A452);
+        ctx.fill(x, y, x + 1, y + 38, 0xA8D2A452);
+        ctx.fill(x + 173, y, x + 174, y + 38, 0xA8D2A452);
+
+        // Small celestial crest with a breathing golden highlight.
+        ctx.fill(x + 9, y + 9, x + 25, y + 25, 0xFF241B2B);
+        ctx.fill(x + 16, y + 5, x + 18, y + 29, 0xFFD2A452);
+        ctx.fill(x + 7, y + 16, x + 27, y + 18, 0xFFD2A452);
+        ctx.fill(x + 11, y + 11, x + 23, y + 23, 0xFF9B2C3E);
+        ctx.fill(x + 15, y + 13, x + 19, y + 21, (0xA0 + pulse) << 24 | 0xF4D58A);
+
+        ctx.drawTextWithShadow(client.textRenderer, "AETHERIUM", x + 33, y + 8, gold);
+        ctx.drawTextWithShadow(client.textRenderer, "MAS ALLA DEL CIELO", x + 34, y + 21, 0xFFB8B2C5);
+        int shimmerX = x + 33 + Math.floorMod((int)(t / 24), 132);
+        ctx.fill(shimmerX, y + 34, Math.min(x + 169, shimmerX + 9), y + 35, 0xFFDCC078);
     }
 
     private static void drawPagoda(DrawContext ctx, int x, int base, int height) {
