@@ -6,7 +6,7 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,9 +21,13 @@ jobs:
           gradle-version: '8.12'
       - name: Build client mod
         run: gradle clean build
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: Aetherium-HoloMedia-Client-${{ github.sha }}
-          path: build/libs/*.jar
-          if-no-files-found: warn
+      - name: Publish JAR as a GitHub Release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="build-${GITHUB_SHA:0:7}"
+          gh release create "$TAG" build/libs/*.jar \
+            --target "$GITHUB_SHA" \
+            --title "Aetherium HoloMedia Client ${GITHUB_SHA:0:7}" \
+            --notes "Automated Java 21 / Fabric client build. Commit: $GITHUB_SHA"
